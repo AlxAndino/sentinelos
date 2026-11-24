@@ -4,12 +4,14 @@
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from sentinel.procesos import TablaProcesos, ErrorValidacion   # nuestro propio módulo
+from sentinel.procesos import TablaProcesos, ErrorValidacion
+from sentinel.planificador import fcfs                         # NUEVO
 
 HOST = "127.0.0.1"
 PORT = 5000
 
-tabla = TablaProcesos()   # la tabla de procesos vive en la memoria (RAM) del servidor
+tabla = TablaProcesos()        # la tabla de procesos vive en la RAM del servidor
+planificaciones = []           # NUEVO: aquí guardamos las planificaciones que se ejecuten
 
 
 class Manejador(BaseHTTPRequestHandler):
@@ -38,7 +40,7 @@ class Manejador(BaseHTTPRequestHandler):
     def ruta(self):
         """Limpia la ruta: quita parámetros (?x=1), el prefijo /api y la barra final."""
         r = self.path.split("?")[0]
-        if r.startswith("/api/"):          # más adelante nginx enviará /api/procesos
+        if r.startswith("/api/"):
             r = r[4:]
         return r.rstrip("/") or "/"
 
@@ -49,6 +51,9 @@ class Manejador(BaseHTTPRequestHandler):
             self.responder(200, {"mensaje": "Hola desde SentinelOS", "estado": "funcionando"})
         elif r == "/procesos":
             self.responder(200, tabla.listar())
+        elif r == "/planificar":                                   # NUEVO: ver la última planificación
+            ultima = planificaciones[-1] if planificaciones else None
+            self.responder(200, {"ultima": ultima})
         else:
             self.responder(404, {"error": f"No existe la ruta {r}"})
 
@@ -59,11 +64,30 @@ class Manejador(BaseHTTPRequestHandler):
             datos = self.leer_json()
             if r == "/procesos":
                 proceso = tabla.crear(datos)
-                self.responder(201, proceso)          # 201 = "Creado"
+                self.responder(201, proceso)
+
+            elif r == "/planificar":                               # NUEVO: ejecutar el planificador
+                algoritmo = str(datos.get("algoritmo", "FCFS")).upper()
+                listos = tabla.listos()                            # 1) tomar los procesos en Listo
+                if not listos:
+                    raise ErrorValidacion("No hay procesos en estado Listo para planificar")
+
+                if algoritmo == "FCFS":                            # 2) aplicar el algoritmo
+                    plan = fcfs(listos)
+                else:
+                    raise ErrorValidacion("Algoritmo no válido. Por ahora solo FCFS")
+
+                for p in listos:                                   # 3) los procesos ya "corrieron"
+                    p["restante"] = 0
+                    tabla.cambiar_estado(p["pid"], "Terminado", f"terminó con {algoritmo}")
+
+                planificaciones.append(plan)                       # 4) guardar y responder
+                self.responder(200, plan)
+
             else:
                 self.responder(404, {"error": f"No existe la ruta {r}"})
         except ErrorValidacion as e:
-            self.responder(400, {"error": str(e)})    # 400 = "petición incorrecta"
+            self.responder(400, {"error": str(e)})
 
 
 print(f"Servidor escuchando en http://{HOST}:{PORT}  (Ctrl+C para detener)")

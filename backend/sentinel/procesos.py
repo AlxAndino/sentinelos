@@ -70,3 +70,7 @@ class TablaProcesos:
         for p in lista:
             conteo[p["estado"]] += 1
         return {"procesos": lista, "conteo": conteo}
+
+    def listos(self):
+        """Devuelve los procesos que están en estado Listo (los que pueden usar la CPU)."""
+        return [p for p in self.procesos.values() if p["estado"] == "Listo"]
