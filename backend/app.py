@@ -1,32 +1,71 @@
 #!/usr/bin/env python3
-# SentinelOS - Etapa 2: primer servidor web ("hola mundo")
+# SentinelOS - servidor de la API REST
 
-import json                                           # para convertir datos de Python a texto JSON
+import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-HOST = "127.0.0.1"   # escuchar solo dentro de la VM (más seguro)
-PORT = 5000          # el "número de puerta" donde atiende el servidor
+from sentinel.procesos import TablaProcesos, ErrorValidacion   # nuestro propio módulo
+
+HOST = "127.0.0.1"
+PORT = 5000
+
+tabla = TablaProcesos()   # la tabla de procesos vive en la memoria (RAM) del servidor
 
 
 class Manejador(BaseHTTPRequestHandler):
-    """Cada vez que llega una petición HTTP, Python llama a un método de esta clase."""
 
-    def do_GET(self):                     # se ejecuta cuando llega una petición GET
-        if self.path == "/hola":          # self.path es la ruta pedida, p. ej. /hola
-            codigo = 200                  # 200 = OK
-            respuesta = {"mensaje": "Hola desde SentinelOS", "estado": "funcionando"}
-        else:
-            codigo = 404                  # 404 = no encontrado
-            respuesta = {"error": f"No existe la ruta {self.path}"}
-
-        cuerpo = json.dumps(respuesta, ensure_ascii=False).encode("utf-8")  # dict -> texto JSON -> bytes
-        self.send_response(codigo)                                          # 1) línea de estado
-        self.send_header("Content-Type", "application/json; charset=utf-8") # 2) encabezados
+    # ---------------- utilidades ----------------
+    def responder(self, codigo, datos):
+        """Envía una respuesta HTTP con un cuerpo JSON."""
+        cuerpo = json.dumps(datos, ensure_ascii=False, indent=2).encode("utf-8")
+        self.send_response(codigo)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(cuerpo)))
         self.end_headers()
-        self.wfile.write(cuerpo)                                            # 3) el cuerpo de la respuesta
+        self.wfile.write(cuerpo)
+
+    def leer_json(self):
+        """Lee el cuerpo de la petición (lo que manda el cliente) y lo convierte a dict."""
+        largo = int(self.headers.get("Content-Length", 0))
+        if largo == 0:
+            return {}
+        texto = self.rfile.read(largo).decode("utf-8")
+        try:
+            return json.loads(texto)
+        except json.JSONDecodeError:
+            raise ErrorValidacion("El cuerpo debe ser JSON válido")
+
+    def ruta(self):
+        """Limpia la ruta: quita parámetros (?x=1), el prefijo /api y la barra final."""
+        r = self.path.split("?")[0]
+        if r.startswith("/api/"):          # más adelante nginx enviará /api/procesos
+            r = r[4:]
+        return r.rstrip("/") or "/"
+
+    # ---------------- peticiones GET (consultar) ----------------
+    def do_GET(self):
+        r = self.ruta()
+        if r == "/hola":
+            self.responder(200, {"mensaje": "Hola desde SentinelOS", "estado": "funcionando"})
+        elif r == "/procesos":
+            self.responder(200, tabla.listar())
+        else:
+            self.responder(404, {"error": f"No existe la ruta {r}"})
+
+    # ---------------- peticiones POST (crear / ejecutar acciones) ----------------
+    def do_POST(self):
+        r = self.ruta()
+        try:
+            datos = self.leer_json()
+            if r == "/procesos":
+                proceso = tabla.crear(datos)
+                self.responder(201, proceso)          # 201 = "Creado"
+            else:
+                self.responder(404, {"error": f"No existe la ruta {r}"})
+        except ErrorValidacion as e:
+            self.responder(400, {"error": str(e)})    # 400 = "petición incorrecta"
 
 
 print(f"Servidor escuchando en http://{HOST}:{PORT}  (Ctrl+C para detener)")
-servidor = ThreadingHTTPServer((HOST, PORT), Manejador)   # crea el servidor
-servidor.serve_forever()                                  # se queda esperando peticiones para siempre
+servidor = ThreadingHTTPServer((HOST, PORT), Manejador)
+servidor.serve_forever()
