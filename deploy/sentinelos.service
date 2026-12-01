@@ -1,0 +1,14 @@
+[Unit]
+Description=SentinelOS - API de monitoreo (Sistemas Operativos I)
+After=network.target
+
+[Service]
+User=itadmin
+WorkingDirectory=/home/itadmin/sentinelos/backend
+ExecStart=/usr/bin/python3 /home/itadmin/sentinelos/backend/app.py
+Restart=on-failure
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
