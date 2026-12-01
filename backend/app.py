@@ -5,7 +5,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from sentinel.procesos import TablaProcesos, ErrorValidacion
-from sentinel.planificador import fcfs                         # NUEVO
+from sentinel.planificador import fcfs, round_robin
 
 HOST = "127.0.0.1"
 PORT = 5000
@@ -47,7 +47,7 @@ class Manejador(BaseHTTPRequestHandler):
     # ---------------- peticiones GET (consultar) ----------------
     def do_GET(self):
         r = self.ruta()
-        if r == "/hola":
+        if r in ("/", "/hola"):
             self.responder(200, {"mensaje": "Hola desde SentinelOS", "estado": "funcionando"})
         elif r == "/procesos":
             self.responder(200, tabla.listar())
@@ -74,9 +74,16 @@ class Manejador(BaseHTTPRequestHandler):
 
                 if algoritmo == "FCFS":                            # 2) aplicar el algoritmo
                     plan = fcfs(listos)
+                elif algoritmo == "RR":
+                    try:
+                        quantum = int(datos.get("quantum", 2))     # si no mandan quantum, usa 2
+                    except (TypeError, ValueError):
+                        raise ErrorValidacion("El quantum debe ser un número entero")
+                    if quantum < 1:
+                        raise ErrorValidacion("El quantum debe ser al menos 1")
+                    plan = round_robin(listos, quantum)
                 else:
-                    raise ErrorValidacion("Algoritmo no válido. Por ahora solo FCFS")
-
+                    raise ErrorValidacion("Algoritmo no válido. Use FCFS o RR")
                 for p in listos:                                   # 3) los procesos ya "corrieron"
                     p["restante"] = 0
                     tabla.cambiar_estado(p["pid"], "Terminado", f"terminó con {algoritmo}")
