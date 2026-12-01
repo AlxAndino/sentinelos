@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SentinelOS · Monitor del sistema</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="barra">
+  <div class="marca">
+    <span class="logo">◉</span>
+    <div>
+      <h1>SentinelOS</h1>
+      <p id="info-sistema">Conectando con el servidor…</p>
+    </div>
+  </div>
+  <div class="acciones">
+    <span id="conexion" class="pildora">…</span>
+    <button id="btn-demo" class="btn">Cargar demo</button>
+    <button id="btn-reiniciar" class="btn btn-sec">Reiniciar</button>
+  </div>
+</header>
+
+<main class="rejilla">
+  <!-- ================= ALERTAS ================= -->
+  <section class="panel alertas" id="sec-alertas">
+    <div class="panel-cab">
+      <h2>Alertas <span id="alertas-total" class="contador">0</span></h2>
+      <small id="alertas-umbrales"></small>
+    </div>
+    <ul id="lista-alertas" class="lista-alertas"></ul>
+    <details>
+      <summary>Historial de eventos</summary>
+      <ul id="historial-alertas" class="historial"></ul>
+    </details>
+  </section>
+
+  <!-- ================= PROCESOS ================= -->
+  <section class="panel procesos">
+    <div class="panel-cab">
+      <h2>Procesos</h2>
+      <div id="conteo-estados" class="conteo"></div>
+    </div>
+    <form id="form-proceso" class="formulario">
+      <label>Nombre <input name="nombre" placeholder="opcional" maxlength="30"></label>
+      <label>PID <input name="pid" type="number" min="1" placeholder="auto"></label>
+      <label>Prioridad <input name="prioridad" type="number" min="0" max="99" value="1"></label>
+      <label>Ráfaga <input name="rafaga" type="number" min="1" max="100" value="4" required></label>
+      <label>Llegada <input name="llegada" type="number" min="0" value="0"></label>
+      <label>Memoria (KB) <input name="memoria_kb" type="number" min="0" value="64"></label>
+      <button class="btn">Crear proceso</button>
+    </form>
+    <div class="tabla-scroll">
+      <table>
+        <thead><tr><th>PID</th><th>Nombre</th><th>Prior.</th><th>Ráfaga</th><th>Restante</th><th>Llegada</th><th>Memoria</th><th>Estado</th><th>Tiempo en estado</th><th>Acciones</th></tr></thead>
+        <tbody id="tabla-procesos"><tr><td colspan="10" class="vacio">Sin procesos</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= PLANIFICACIÓN ================= -->
+  <section class="panel planificacion">
+    <div class="panel-cab">
+      <h2>Planificación de CPU</h2>
+      <span id="plan-estado" class="pildora"></span>
+    </div>
+    <form id="form-plan" class="formulario">
+      <label>Algoritmo
+        <select name="algoritmo">
+          <option value="FCFS">FCFS (First Come, First Served)</option>
+          <option value="RR">Round Robin</option>
+        </select>
+      </label>
+      <label id="campo-quantum">Quantum <input name="quantum" type="number" min="1" value="2"></label>
+      <button class="btn">Planificar procesos Listos</button>
+    </form>
+    <div id="plan-resultado"><p class="vacio">Cree procesos y presione «Planificar».</p></div>
+  </section>
+
+  <!-- ================= MEMORIA ================= -->
+  <section class="panel memoria">
+    <div class="panel-cab">
+      <h2>Memoria <small id="mem-algoritmo"></small></h2>
+      <label class="selector">Algoritmo:
+        <select id="sel-algoritmo-mem">
+          <option value="primer">Primer Ajuste</option>
+          <option value="mejor">Mejor Ajuste</option>
+        </select>
+      </label>
+    </div>
+    <div id="mem-barra" class="mem-barra"></div>
+    <div id="mem-escala" class="mem-escala"></div>
+    <div id="mem-stats" class="stats"></div>
+    <div class="dos-col">
+      <form id="form-mem-liberar" class="formulario compacto">
+        <strong>Liberar memoria</strong>
+        <label>PID <input name="pid" type="number" min="1" required></label>
+        <button class="btn btn-sec">Liberar</button>
+      </form>
+      <form id="form-mem-comparar" class="formulario compacto">
+        <strong>¿Dónde iría un proceso de…?</strong>
+        <label>KB <input name="tamano" type="number" min="1" value="60"></label>
+        <button class="btn btn-sec">Comparar</button>
+      </form>
+    </div>
+    <div id="mem-comparacion"></div>
+    <div class="tabla-scroll">
+      <table>
+        <thead><tr><th>Inicio (KB)</th><th>Fin (KB)</th><th>Tamaño</th><th>Ocupado por</th><th>Estado del proceso</th></tr></thead>
+        <tbody id="tabla-memoria"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ================= ARCHIVOS ================= -->
+  <section class="panel archivos">
+    <div class="panel-cab">
+      <h2>Sistema de archivos (FAT)</h2>
+      <small id="fat-resumen"></small>
+    </div>
+    <div class="dos-col">
+      <form id="form-archivo" class="formulario compacto">
+        <strong>Crear archivo</strong>
+        <label>Nombre <input name="nombre" required placeholder="informe.pdf"></label>
+        <label>Bloques <input name="bloques" type="number" min="1" max="64" value="4" required></label>
+        <button class="btn">Crear</button>
+      </form>
+      <div class="formulario compacto">
+        <strong>Verificación</strong>
+        <button id="btn-fsck" class="btn btn-sec">Ejecutar fsck (reparar todo)</button>
+      </div>
+    </div>
+    <div id="lista-archivos" class="lista-archivos"></div>
+    <h3>Tabla FAT <small>(cada celda: n.º de bloque → siguiente bloque)</small></h3>
+    <div id="fat-rejilla" class="fat-rejilla"></div>
+  </section>
+</main>
+
+<footer>SentinelOS · Proyecto de Sistemas Operativos I (CCC401)</footer>
+<div id="aviso" class="aviso"></div>
+<script src="app.js"></script>
+</body>
+</html>

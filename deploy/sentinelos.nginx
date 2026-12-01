@@ -6,8 +6,15 @@ server {
     access_log /var/log/nginx/sentinelos_access.log;
     error_log  /var/log/nginx/sentinelos_error.log;
 
-    # Todo lo que llega al puerto 80 se reenvía al backend en Python (puerto 5000)
+    # La página web (archivos estáticos): la sirve nginx directamente
+    root /home/itadmin/sentinelos/frontend;
+    index index.html;
     location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # La API: nginx la reenvía al backend en Python
+    location /api/ {
         proxy_pass http://127.0.0.1:5000;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;

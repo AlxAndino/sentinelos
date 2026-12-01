@@ -2,12 +2,12 @@
 # SentinelOS - servidor de la API REST
 
 import json
+import platform                                                 # NUEVO (etapa 8): datos del sistema real
 import sys
 import threading                                                # NUEVO (etapa 7): hilos y candados
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
-
 from sentinel.procesos import TablaProcesos, ErrorValidacion
 from sentinel.planificador import fcfs, round_robin
 from sentinel.memoria import Memoria, ALGORITMOS
@@ -186,6 +186,14 @@ class Manejador(BaseHTTPRequestHandler):
                     self.responder(200, self.estado_memoria())
                 elif r == "/archivos":
                     self.responder(200, disco.estado())
+                elif r == "/sistema":                                       # NUEVO (etapa 8): datos REALES de la VM
+                    u = platform.uname()
+                    self.responder(200, {
+                        "host": u.node,
+                        "kernel": u.release,
+                        "distribucion": platform.freedesktop_os_release().get("PRETTY_NAME", u.system),
+                        "python": platform.python_version(),
+                    })    
                 elif r == "/alertas":                                       # NUEVO (etapa 7)
                     activas = revisar_alertas()
                     orden = {"alta": 0, "media": 1}
