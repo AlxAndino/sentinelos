@@ -7,17 +7,19 @@ from urllib.parse import urlparse, parse_qs
 
 from sentinel.procesos import TablaProcesos, ErrorValidacion
 from sentinel.planificador import fcfs, round_robin
-from sentinel.memoria import Memoria, ALGORITMOS                # NUEVO (etapa 5)
+from sentinel.memoria import Memoria, ALGORITMOS
+from sentinel.archivos import SistemaArchivos                   # NUEVO (etapa 6)
 
 HOST = "127.0.0.1"
 PORT = 5000
 
 tabla = TablaProcesos()        # la tabla de procesos vive en la RAM del servidor
-memoria = Memoria()            # NUEVO: la RAM simulada de 1024 KB (128 KB para el SO)
+memoria = Memoria()            # la RAM simulada de 1024 KB (128 KB para el SO)
+disco = SistemaArchivos()      # NUEVO: el disco simulado de 64 bloques con su FAT
 planificaciones = []           # aquí guardamos las planificaciones que se ejecuten
 
 
-# ---------------- reglas que unen procesos y memoria (NUEVO) ----------------
+# ---------------- reglas que unen procesos y memoria ----------------
 def admitir(proceso):
     """Nuevo -> Listo SOLO si hay memoria para el proceso. Si no hay, se queda en Nuevo esperando."""
     if proceso["estado"] != "Nuevo":
@@ -90,8 +92,10 @@ class Manejador(BaseHTTPRequestHandler):
             elif r == "/planificar":
                 ultima = planificaciones[-1] if planificaciones else None
                 self.responder(200, {"ultima": ultima})
-            elif r == "/memoria":                                           # NUEVO
+            elif r == "/memoria":
                 self.responder(200, self.estado_memoria())
+            elif r == "/archivos":                                          # NUEVO (etapa 6)
+                self.responder(200, disco.estado())
             else:
                 self.responder(404, {"error": f"No existe la ruta {r}"})
         except ErrorValidacion as e:
@@ -129,10 +133,10 @@ class Manejador(BaseHTTPRequestHandler):
             datos = self.leer_json()
             if r == "/procesos":
                 proceso = tabla.crear(datos)
-                admitir(proceso)                                     # NUEVO: ¿hay memoria para él?
+                admitir(proceso)                                     # ¿hay memoria para él?
                 self.responder(201, proceso)
 
-            elif len(partes) == 4 and partes[1] == "procesos" and partes[3] == "terminar":   # NUEVO
+            elif len(partes) == 4 and partes[1] == "procesos" and partes[3] == "terminar":
                 if not partes[2].isdigit():
                     raise ErrorValidacion("El PID debe ser un número")
                 proceso = tabla.obtener(int(partes[2]))
@@ -166,14 +170,33 @@ class Manejador(BaseHTTPRequestHandler):
                 planificaciones.append(plan)                       # 4) guardar y responder
                 self.responder(200, plan)
 
-            elif r == "/memoria/algoritmo":                                  # NUEVO
+            elif r == "/archivos":                                           # NUEVO (etapa 6)
+                try:
+                    bloques = int(datos.get("bloques"))
+                except (TypeError, ValueError):
+                    raise ErrorValidacion("bloques debe ser un número entero")
+                self.responder(201, disco.crear(datos.get("nombre"), bloques))
+
+            elif r == "/archivos/eliminar":                                  # NUEVO
+                self.responder(200, disco.eliminar(datos.get("nombre")))
+
+            elif r == "/archivos/corromper":                                 # NUEVO (para la demo)
+                self.responder(200, disco.corromper(datos.get("nombre"), datos.get("tipo", "bucle")))
+
+            elif r == "/archivos/reparar":                                   # NUEVO
+                self.responder(200, disco.reparar(datos.get("nombre")))
+
+            elif r == "/archivos/fsck":                                      # NUEVO
+                self.responder(200, disco.fsck())
+
+            elif r == "/memoria/algoritmo":
                 algoritmo = datos.get("algoritmo")
                 if algoritmo not in ALGORITMOS:
                     raise ErrorValidacion("Algoritmo inválido. Use 'primer' o 'mejor'")
                 memoria.algoritmo = algoritmo
                 self.responder(200, {"algoritmo": algoritmo, "nombre": ALGORITMOS[algoritmo]})
 
-            elif r == "/memoria/liberar":                                    # NUEVO
+            elif r == "/memoria/liberar":
                 try:
                     pid = int(datos.get("pid"))
                 except (TypeError, ValueError):
