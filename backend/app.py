@@ -12,7 +12,8 @@ from sentinel.procesos import TablaProcesos, ErrorValidacion
 from sentinel.planificador import fcfs, round_robin
 from sentinel.memoria import Memoria, ALGORITMOS
 from sentinel.archivos import SistemaArchivos
-from sentinel.alertas import detectar, UMBRAL_BLOQUEO        
+from sentinel.alertas import detectar, UMBRAL_BLOQUEO    
+from sentinel.notificador import notificar    
 
 HOST = "127.0.0.1"
 PORT = 5000
@@ -70,10 +71,12 @@ def revisar_alertas():
                 a["desde"] = ahora                                   # alerta NUEVA
                 historial_alertas.append(dict(a, evento="detectada", hora=ahora))
                 print(f"ALERTA {a['severidad'].upper()}: {a['titulo']} - {a['mensaje']}", flush=True)
+                notificar(f"SentinelOS - {a['titulo']}\n{a['mensaje']}")
             alertas_activas[a["id"]] = a
         for id_ in list(alertas_activas):                             # las que ya no aparecen: resueltas
             if id_ not in ids_actuales:
                 resuelta = alertas_activas.pop(id_)
+                notificar(f"SentinelOS - Resuelta: {resuelta['titulo']}")
                 historial_alertas.append(dict(resuelta, evento="resuelta", hora=ahora))
                 print(f"RESUELTA: {resuelta['titulo']}", flush=True)
         del historial_alertas[:-50]                                  # guardar solo las últimas 50
