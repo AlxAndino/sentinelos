@@ -1,4 +1,3 @@
-"""Envía las alertas nuevas a Telegram (opcional: solo si hay token configurado)."""
 import json
 import os
 import threading
