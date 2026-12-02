@@ -2,9 +2,9 @@
 # SentinelOS - servidor de la API REST
 
 import json
-import platform                                                 # NUEVO (etapa 8): datos del sistema real
+import platform                                              
 import sys
-import threading                                                # NUEVO (etapa 7): hilos y candados
+import threading                                           
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs
@@ -12,7 +12,7 @@ from sentinel.procesos import TablaProcesos, ErrorValidacion
 from sentinel.planificador import fcfs, round_robin
 from sentinel.memoria import Memoria, ALGORITMOS
 from sentinel.archivos import SistemaArchivos
-from sentinel.alertas import detectar, UMBRAL_BLOQUEO          # NUEVO (etapa 7)
+from sentinel.alertas import detectar, UMBRAL_BLOQUEO        
 
 HOST = "127.0.0.1"
 PORT = 5000
@@ -21,15 +21,14 @@ tabla = TablaProcesos()        # la tabla de procesos vive en la RAM del servido
 memoria = Memoria()            # la RAM simulada de 1024 KB (128 KB para el SO)
 disco = SistemaArchivos()      # el disco simulado de 64 bloques con su FAT
 planificaciones = []           # aquí guardamos las planificaciones que se ejecuten
-alertas_activas = {}           # NUEVO: id -> alerta que sigue presente
-historial_alertas = []         # NUEVO: registro de alertas detectadas y resueltas
+alertas_activas = {}           # id -> alerta que sigue presente
+historial_alertas = []         # registro de alertas detectadas y resueltas
 
-# NUEVO: CANDADO (exclusión mutua). Varias peticiones y el monitor corren en HILOS distintos
-# al mismo tiempo; el candado garantiza que solo uno a la vez toque los datos compartidos.
+
 candado = threading.RLock()
 
 
-# ---------------- reglas que unen procesos y memoria ----------------
+#reglas que unen procesos y memoria
 def admitir(proceso):
     """Nuevo -> Listo SOLO si hay memoria para el proceso. Si no hay, se queda en Nuevo esperando."""
     if proceso["estado"] != "Nuevo":
@@ -56,7 +55,7 @@ def terminar(proceso, motivo):
     admitir_pendientes()
 
 
-# ---------------- NUEVO (etapa 7): el centinela ----------------
+# el centinela 
 def revisar_alertas():
     """Busca anomalías y anota en el historial cuáles aparecen y cuáles se resuelven."""
     with candado:
@@ -91,7 +90,7 @@ def monitor():
         time.sleep(2)
 
 
-# ---------------- NUEVO (etapa 7): reiniciar y escenario de demostración ----------------
+#reiniciar y escenario de demostración 
 def reiniciar():
     """Deja todo como recién encendido."""
     tabla.__init__()
@@ -132,7 +131,7 @@ def cargar_demo():
 
 class Manejador(BaseHTTPRequestHandler):
 
-    # ---------------- utilidades ----------------
+    #utilidades 
     def responder(self, codigo, datos):
         """Envía una respuesta HTTP con un cuerpo JSON."""
         cuerpo = json.dumps(datos, ensure_ascii=False, indent=2).encode("utf-8")
@@ -170,10 +169,10 @@ class Manejador(BaseHTTPRequestHandler):
         if self.command != "GET":
             sys.stderr.write("%s - %s\n" % (self.address_string(), formato % args))
 
-    # ---------------- peticiones GET (consultar) ----------------
+    #peticiones GET (consultar) 
     def do_GET(self):
         r = self.ruta()
-        with candado:                                                       # NUEVO
+        with candado:                                              
             try:
                 if r in ("/", "/hola"):
                     self.responder(200, {"mensaje": "Hola desde SentinelOS", "estado": "funcionando"})
@@ -186,7 +185,7 @@ class Manejador(BaseHTTPRequestHandler):
                     self.responder(200, self.estado_memoria())
                 elif r == "/archivos":
                     self.responder(200, disco.estado())
-                elif r == "/sistema":                                       # NUEVO (etapa 8): datos REALES de la VM
+                elif r == "/sistema":                                   
                     u = platform.uname()
                     self.responder(200, {
                         "host": u.node,
@@ -194,7 +193,7 @@ class Manejador(BaseHTTPRequestHandler):
                         "distribucion": platform.freedesktop_os_release().get("PRETTY_NAME", u.system),
                         "python": platform.python_version(),
                     })    
-                elif r == "/alertas":                                       # NUEVO (etapa 7)
+                elif r == "/alertas":                                 
                     activas = revisar_alertas()
                     orden = {"alta": 0, "media": 1}
                     self.responder(200, {
@@ -232,11 +231,11 @@ class Manejador(BaseHTTPRequestHandler):
                 raise ErrorValidacion("tamano debe ser un número entero")
         return respuesta
 
-    # ---------------- peticiones POST (crear / ejecutar acciones) ----------------
+    # peticiones POST (crear / ejecutar acciones) 
     def do_POST(self):
         r = self.ruta()
         partes = r.split("/")          # "/procesos/100/terminar" -> ["", "procesos", "100", "terminar"]
-        with candado:                                                       # NUEVO
+        with candado:                                                 
             try:
                 datos = self.leer_json()
                 if r == "/procesos":
@@ -309,11 +308,11 @@ class Manejador(BaseHTTPRequestHandler):
                     admitir_pendientes()
                     self.responder(200, {"pid": pid, "liberado_kb": kb})
 
-                elif r == "/demo":                                         # NUEVO (etapa 7)
+                elif r == "/demo":                                       
                     cargar_demo()
                     self.responder(200, {"mensaje": "Escenario de demostración cargado"})
 
-                elif r == "/reiniciar":                                    # NUEVO (etapa 7)
+                elif r == "/reiniciar":                            
                     reiniciar()
                     self.responder(200, {"mensaje": "Sistema reiniciado"})
 
@@ -347,7 +346,7 @@ class Manejador(BaseHTTPRequestHandler):
         self.responder(200, proceso)
 
 
-threading.Thread(target=monitor, daemon=True).start()                   # NUEVO: arranca el centinela
+threading.Thread(target=monitor, daemon=True).start() 
 print(f"Servidor escuchando en http://{HOST}:{PORT}  (Ctrl+C para detener)", flush=True)
 servidor = ThreadingHTTPServer((HOST, PORT), Manejador)
 servidor.serve_forever()

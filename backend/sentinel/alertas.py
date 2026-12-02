@@ -1,20 +1,3 @@
-"""
-Detector de anomalías de SentinelOS: "el centinela".
-
-Revisa procesos, memoria y archivos y devuelve una lista de alertas.
-Cada alerta es una ficha así:
-    {"id": "zombie-105", "categoria": "procesos", "severidad": "alta",
-     "titulo": "Proceso colgado (posible zombie)", "mensaje": "PID 105 lleva 25 s bloqueado..."}
-
-Reglas (umbrales configurables abajo):
-  PROCESOS  - bloqueado más de UMBRAL_BLOQUEO segundos -> pasa a "Sospechoso"
-            - en Nuevo esperando memoria (no cabe en ningún hueco)
-  MEMORIA   - menos de UMBRAL_LIBRE % libre            -> memoria casi llena
-            - 3+ huecos y fragmentación > UMBRAL_FRAG %  -> memoria fragmentada
-            - bloques de un proceso que ya terminó     -> posible fuga de memoria
-  ARCHIVOS  - cadena en bucle o rota                   -> posible corrupción
-            - bloques huérfanos
-"""
 import time
 
 UMBRAL_BLOQUEO = 20     # segundos bloqueado para considerar un proceso sospechoso
@@ -32,7 +15,7 @@ def detectar(tabla, memoria, disco):
     alertas = []
     ahora = time.time()
 
-    # ---------- 1) PROCESOS ----------
+    #PROCESOS
     for p in tabla.procesos.values():
         segundos = ahora - p.get("bloqueado_desde", ahora)
         if p["estado"] == "Bloqueado" and segundos > UMBRAL_BLOQUEO:
@@ -46,7 +29,7 @@ def detectar(tabla, memoria, disco):
                                   "Proceso esperando memoria",
                                   f"PID {p['pid']} ({p['nombre']}) pide {p['memoria_kb']} KB y no cabe en ningún hueco."))
 
-    # ---------- 2) MEMORIA ----------
+    #MEMORIA 
     st = memoria.estadisticas()
     if st["porcentaje_libre"] < UMBRAL_LIBRE:
         alertas.append(alerta("mem-llena", "memoria", "alta", "Memoria casi llena",
@@ -64,7 +47,7 @@ def detectar(tabla, memoria, disco):
                                       f"Hay {b['tamano']} KB asignados al PID {b['pid']}, que {razon} "
                                       f"y nunca liberó su memoria."))
 
-    # ---------- 3) ARCHIVOS ----------
+    #ARCHIVOS 
     for nombre in sorted(disco.directorio):
         r = disco.recorrer(nombre)
         if r["estado"] == "BUCLE":

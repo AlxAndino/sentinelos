@@ -1,23 +1,10 @@
-"""
-Módulo de memoria de SentinelOS: particiones dinámicas.
-
-La RAM simulada es una lista de BLOQUES contiguos, de 0 KB hasta 1024 KB.
-Cada bloque es una ficha así:
-    {"inicio": 128, "tamano": 200, "pid": 100}    <- ocupado por el proceso 100
-    {"inicio": 328, "tamano": 100, "pid": None}   <- libre (un "hueco")
-
-Algoritmos para elegir hueco cuando un proceso pide memoria:
-  - Primer Ajuste (first fit): el PRIMER hueco donde cabe.
-  - Mejor Ajuste  (best fit):  el hueco MÁS PEQUEÑO donde cabe.
-"""
-
 ALGORITMOS = {"primer": "Primer Ajuste", "mejor": "Mejor Ajuste"}
 
 
 class Memoria:
     def __init__(self, total_kb=1024, so_kb=128):
         self.total = total_kb
-        self.algoritmo = "primer"                 # algoritmo por defecto
+        self.algoritmo = "primer"               # algoritmo por defecto
         self.bloques = [
             {"inicio": 0, "tamano": so_kb, "pid": "SO"},                 # reservado para el SO
             {"inicio": so_kb, "tamano": total_kb - so_kb, "pid": None},  # todo lo demás, libre
@@ -33,7 +20,7 @@ class Memoria:
             return None
         # PASO 2: escoger uno según el algoritmo
         if algoritmo == "primer":
-            return candidatos[0]                                          # el primero de la lista
+            return candidatos[0]                           # el primero de la lista
         return min(candidatos, key=lambda i: self.bloques[i]["tamano"])   # el más pequeño
 
     def asignar(self, pid, tamano, algoritmo=None):

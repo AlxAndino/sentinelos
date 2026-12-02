@@ -1,8 +1,3 @@
-// SentinelOS - panel de monitoreo (JavaScript puro, sin frameworks)
-// Cada 1.5 segundos le pide los datos a la API (/api/...) y vuelve a dibujar el panel.
-// El panel solo OBSERVA. Las acciones se hacen en la VM con el comando `sentinel`,
-// excepto la REMEDIACIÓN: cada alerta trae su propio botón para corregir el problema.
-
 const API = "/api";
 const COLORES = ["#539bf5", "#a371f7", "#3fb8af", "#e0a43b", "#db61a2", "#6cb6ff", "#8ddb8c", "#f69d50", "#dcbdfb", "#96d0ff", "#c69026", "#46954a"];
 const UMBRAL_LIBRE = 10;   // mismos umbrales que sentinel/alertas.py
@@ -37,7 +32,7 @@ function aviso(texto, esError = false) {
   temporizadorAviso = setTimeout(() => (el.className = "aviso"), 3500);
 }
 
-// ============================ RESUMEN: salud + KPIs ============================
+//RESUMEN: salud + KPIs 
 function kpi(id, valor, detalle, nivel) {
   $(`#kpi-${id}`).textContent = valor;
   $(`#kpi-${id}-det`).textContent = detalle;
@@ -68,7 +63,7 @@ function pintarResumen(procesos, memoria, archivos, alertas) {
   else { salud.textContent = "● Sistema saludable"; salud.className = "salud ok"; }
 }
 
-// ============================ PROCESOS ============================
+//PROCESOS
 function pintarProcesos({ procesos, conteo }) {
   $("#conteo-estados").innerHTML = Object.entries(conteo)
     .filter(([, n]) => n > 0)
@@ -92,7 +87,7 @@ function pintarProcesos({ procesos, conteo }) {
   }).join("");
 }
 
-// ============================ PLANIFICACIÓN ============================
+//PLANIFICACIÓN 
 function pintarPlan({ ultima }) {
   if (!ultima) return;
   const estado = $("#plan-estado");
@@ -122,7 +117,7 @@ function pintarPlan({ ultima }) {
     <p><small>Retorno = termina − llegada · Espera = retorno − ráfaga</small></p>`;
 }
 
-// ============================ MEMORIA ============================
+//MEMORIA
 function pintarMemoria(m) {
   const st = m.estadisticas;
   $("#mem-algoritmo").textContent = `(${m.algoritmo_nombre})`;
@@ -149,7 +144,7 @@ function pintarMemoria(m) {
   }).join("");
 }
 
-// ============================ ARCHIVOS (FAT) ============================
+//ARCHIVOS (FAT)
 let archivoResaltado = null;
 function pintarArchivos(d) {
   $("#fat-resumen").textContent = `${d.total_bloques} bloques de ${d.tam_bloque} B · ${d.bloques_libres} libres · ${d.archivos.length} archivo(s)`;
@@ -197,8 +192,8 @@ $("#lista-archivos").addEventListener("click", (e) => {
   refrescar();
 });
 
-// ============================ ALERTAS + REMEDIACIÓN ============================
-// Según el tipo de alerta (su id), se ofrece la acción que la corrige.
+//ALERTAS + REMEDIACIÓN
+//Según el tipo de alerta (su id), se ofrece la acción que la corrige.
 function remediacion(alerta) {
   const [tipo, resto] = [alerta.id.split("-")[0], alerta.id.split("-").slice(1).join("-")];
   if (tipo === "zombie") return { texto: "Terminar proceso (kill)", ruta: `/procesos/${resto}/terminar` };
@@ -246,7 +241,7 @@ $("#lista-alertas").addEventListener("click", async (e) => {
   refrescar();
 });
 
-// ============================ GENERAL ============================
+//GENERAL 
 async function cargarInfoSistema() {
   try {
     const s = await api("GET", "/sistema");

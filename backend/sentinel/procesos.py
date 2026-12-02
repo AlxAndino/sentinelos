@@ -1,22 +1,13 @@
-"""
-Módulo de procesos de SentinelOS.
-
-Cada proceso simulado es un diccionario parecido al PCB
-(Process Control Block) que usa un sistema operativo real.
-La clase TablaProcesos hace el papel de la "tabla de procesos" del SO.
-"""
 import time
 
 ESTADOS = ["Nuevo", "Listo", "Ejecución", "Bloqueado", "Terminado", "Sospechoso"]
 
 
 class ErrorValidacion(Exception):
-    """Se lanza cuando los datos que envía el usuario no son válidos."""
-
 
 class TablaProcesos:
     def __init__(self):
-        self.procesos = {}          # diccionario: PID -> proceso
+        self.procesos = {}          # diccionario: PID  proceso
         self.siguiente_pid = 100    # PID que se asigna si el usuario no manda uno
 
     def crear(self, datos):
@@ -39,7 +30,7 @@ class TablaProcesos:
         if pid in self.procesos:
             raise ErrorValidacion(f"Ya existe un proceso con PID {pid}")
 
-        proceso = {                                  # <- la "ficha" (PCB) del proceso
+        proceso = {              # la "ficha" (PCB) del proceso
             "pid": pid,
             "nombre": (datos.get("nombre") or f"proc{pid}").strip(),
             "prioridad": prioridad,
