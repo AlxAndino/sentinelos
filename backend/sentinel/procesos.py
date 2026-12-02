@@ -4,6 +4,7 @@ ESTADOS = ["Nuevo", "Listo", "Ejecución", "Bloqueado", "Terminado", "Sospechoso
 
 
 class ErrorValidacion(Exception):
+    """Error que se lanza cuando los datos de un proceso no son válidos."""
 
 class TablaProcesos:
     def __init__(self):
