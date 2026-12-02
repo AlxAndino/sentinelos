@@ -1,8 +1,8 @@
 :root {
-  --fondo: #0f1419;
-  --panel: #171d24;
-  --panel-2: #1e262f;
-  --borde: #2a3440;
+  --fondo: #0b0f14;
+  --panel: #121820;
+  --panel-2: #19212b;
+  --borde: #253040;
   --texto: #e3e8ee;
   --tenue: #8b97a5;
   --acento: #3fb8af;
@@ -173,3 +173,28 @@ footer { text-align: center; color: var(--tenue); font-size: 12px; padding: 16px
 .aviso { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(120px); background: var(--panel-2); border: 1px solid var(--borde); padding: 10px 16px; border-radius: 8px; transition: transform .25s; z-index: 10; max-width: 90vw; }
 .aviso.visible { transform: translateX(-50%) translateY(0); }
 .aviso.error { border-color: var(--rojo); color: #ffb3ae; }
+
+/* ---------- Indicador de salud y tarjetas de resumen (KPIs) ---------- */
+.salud { padding: 6px 14px; border-radius: 99px; font-weight: 700; font-size: 13px; border: 1px solid var(--borde); color: var(--tenue); }
+.salud.ok { color: #0b2b12; background: var(--verde); border-color: var(--verde); }
+.salud.media { color: #2b1d03; background: var(--naranja); border-color: var(--naranja); }
+.salud.alta { color: #fff; background: var(--rojo); border-color: var(--rojo); animation: latido 1.4s infinite; }
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; padding: 16px 24px 0; }
+.kpi { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 12px 16px; border-top: 3px solid var(--borde); }
+.kpi span { display: block; color: var(--tenue); font-size: 12px; }
+.kpi b { display: block; font-size: 26px; margin: 4px 0 2px; }
+.kpi small { font-size: 12px; }
+.kpi.ok { border-top-color: var(--verde); }
+.kpi.media { border-top-color: var(--naranja); }
+.kpi.alta { border-top-color: var(--rojo); }
+.kpi.alta b { color: var(--rojo); }
+@media (max-width: 1000px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ---------- Botón de remediación dentro de cada alerta ---------- */
+.alerta .remediar { margin-top: 8px; }
+.alerta .remediar .btn { padding: 4px 10px; font-size: 12px; }
+code { background: var(--panel-2); padding: 1px 6px; border-radius: 4px; font-size: 12px; }
+
+.pildora:empty { display: none; }
+
+.alertas { position: static; max-height: none; }

@@ -1,5 +1,7 @@
-// SentinelOS - frontend (JavaScript puro, sin frameworks)
-// Cada 1.5 segundos le pide los datos a la API (/api/...) y vuelve a dibujar cada panel.
+// SentinelOS - panel de monitoreo (JavaScript puro, sin frameworks)
+// Cada 1.5 segundos le pide los datos a la API (/api/...) y vuelve a dibujar el panel.
+// El panel solo OBSERVA. Las acciones se hacen en la VM con el comando `sentinel`,
+// excepto la REMEDIACIÓN: cada alerta trae su propio botón para corregir el problema.
 
 const API = "/api";
 const COLORES = ["#539bf5", "#a371f7", "#3fb8af", "#e0a43b", "#db61a2", "#6cb6ff", "#8ddb8c", "#f69d50", "#dcbdfb", "#96d0ff", "#c69026", "#46954a"];
@@ -35,21 +37,35 @@ function aviso(texto, esError = false) {
   temporizadorAviso = setTimeout(() => (el.className = "aviso"), 3500);
 }
 
-// Ejecuta una acción, muestra el resultado y refresca la pantalla
-async function accion(fn, mensajeOk) {
-  try {
-    await fn();
-    if (mensajeOk) aviso(mensajeOk);
-  } catch (e) {
-    aviso(e.message, true);
-  }
-  refrescar();
+// ============================ RESUMEN: salud + KPIs ============================
+function kpi(id, valor, detalle, nivel) {
+  $(`#kpi-${id}`).textContent = valor;
+  $(`#kpi-${id}-det`).textContent = detalle;
+  $(`#kpi-${id}`).parentElement.className = `kpi ${nivel}`;
 }
 
-function datosForm(form) {
-  const datos = {};
-  for (const [k, v] of new FormData(form).entries()) if (v !== "") datos[k] = v;
-  return datos;
+function pintarResumen(procesos, memoria, archivos, alertas) {
+  const c = procesos.conteo;
+  const activos = c.Listo + c["Ejecución"] + c.Bloqueado + c.Sospechoso + c.Nuevo;
+  kpi("procesos", activos, `${c.Sospechoso} sospechoso(s) · ${c.Terminado} terminado(s)`, c.Sospechoso ? "alta" : "ok");
+
+  const st = memoria.estadisticas;
+  const usado = Math.round((st.usado_kb / st.total_kb) * 100);
+  kpi("memoria", `${usado}%`, `${st.usado_kb} de ${st.total_kb} KB`, st.porcentaje_libre < UMBRAL_LIBRE ? "alta" : "ok");
+
+  const fragMal = st.huecos >= 3 && st.fragmentacion_externa > UMBRAL_FRAG;
+  kpi("frag", `${st.fragmentacion_externa}%`, `${st.huecos} hueco(s) libres`, fragMal ? "media" : "ok");
+
+  const danados = archivos.archivos.filter((a) => a.estado !== "OK").length;
+  kpi("archivos", danados, `de ${archivos.archivos.length} · ${archivos.huerfanos.length} bloque(s) huérfano(s)`, danados ? "alta" : archivos.huerfanos.length ? "media" : "ok");
+
+  const altas = alertas.activas.filter((a) => a.severidad === "alta").length;
+  kpi("alertas", alertas.total, `${altas} crítica(s)`, altas ? "alta" : alertas.total ? "media" : "ok");
+
+  const salud = $("#salud");
+  if (altas) { salud.textContent = `● ${altas} problema(s) crítico(s)`; salud.className = "salud alta"; }
+  else if (alertas.total) { salud.textContent = `● ${alertas.total} advertencia(s)`; salud.className = "salud media"; }
+  else { salud.textContent = "● Sistema saludable"; salud.className = "salud ok"; }
 }
 
 // ============================ PROCESOS ============================
@@ -59,51 +75,28 @@ function pintarProcesos({ procesos, conteo }) {
     .map(([e, n]) => `<span class="estado e-${e}">${e}: ${n}</span>`).join("");
   const tbody = $("#tabla-procesos");
   if (!procesos.length) {
-    tbody.innerHTML = `<tr><td colspan="10" class="vacio">Sin procesos. Cree uno o presione «Cargar demo».</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" class="vacio">Sin procesos. En la VM: <code>sentinel crear &lt;nombre&gt; &lt;ráfaga&gt; &lt;memoria&gt;</code> o <code>sentinel demo</code></td></tr>`;
     return;
   }
   const ahora = Date.now() / 1000;
   tbody.innerHTML = procesos.map((p) => {
     const segundos = ahora - (p.bloqueado_desde ?? p.cambio_estado);
     const sospechoso = p.estado === "Sospechoso";
-    const botones = [
-      p.estado === "Listo" ? `<button class="btn btn-sec btn-mini" data-pid="${p.pid}" data-acc="bloquear">Bloquear E/S</button>` : "",
-      ["Bloqueado", "Sospechoso"].includes(p.estado) ? `<button class="btn btn-sec btn-mini" data-pid="${p.pid}" data-acc="desbloquear">Desbloquear</button>` : "",
-      p.estado !== "Terminado" ? `<button class="btn btn-peligro btn-mini" data-pid="${p.pid}" data-acc="terminar">Kill</button>` : "",
-    ].join("");
     return `<tr class="${sospechoso ? "sospechoso" : ""}">
       <td><b style="color:${colorDe(p.pid)}">${p.pid}</b></td>
       <td>${esc(p.nombre)}${sospechoso ? " ⚠️" : ""}</td>
       <td>${p.prioridad}</td><td>${p.rafaga}</td><td>${p.restante}</td><td>${p.llegada}</td>
       <td>${p.memoria_kb ? p.memoria_kb + " KB" : "—"}</td>
       <td><span class="estado e-${p.estado}">${p.estado}</span></td>
-      <td>${Math.max(0, Math.round(segundos))} s</td>
-      <td class="acciones-celda">${botones}</td></tr>`;
+      <td>${Math.max(0, Math.round(segundos))} s</td></tr>`;
   }).join("");
 }
-
-$("#tabla-procesos").addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-acc]");
-  if (!b) return;
-  accion(() => api("POST", `/procesos/${b.dataset.pid}/${b.dataset.acc}`), `PID ${b.dataset.pid}: ${b.dataset.acc}`);
-});
-
-$("#form-proceso").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const form = e.target;
-  accion(async () => {
-    const p = await api("POST", "/procesos", datosForm(form));
-    form.pid.value = "";
-    form.nombre.value = "";
-    aviso(`Proceso ${p.pid} creado → ${p.estado}`);
-  });
-});
 
 // ============================ PLANIFICACIÓN ============================
 function pintarPlan({ ultima }) {
   if (!ultima) return;
   const estado = $("#plan-estado");
-  estado.textContent = ultima.algoritmo === "RR" ? `Round Robin · q = ${ultima.quantum}` : "FCFS";
+  estado.textContent = ultima.algoritmo === "RR" ? `Round Robin · quantum ${ultima.quantum}` : "FCFS";
   estado.className = "pildora ok";
   const total = ultima.gantt.length ? ultima.gantt.at(-1).fin : 1;
   const gantt = ultima.gantt.map((s) => {
@@ -129,20 +122,10 @@ function pintarPlan({ ultima }) {
     <p><small>Retorno = termina − llegada · Espera = retorno − ráfaga</small></p>`;
 }
 
-$("#form-plan").addEventListener("submit", (e) => {
-  e.preventDefault();
-  accion(() => api("POST", "/planificar", datosForm(e.target)), "Planificación ejecutada");
-});
-$("#form-plan").algoritmo.addEventListener("change", (e) => {
-  $("#campo-quantum").style.display = e.target.value === "RR" ? "" : "none";
-});
-$("#campo-quantum").style.display = "none";
-
 // ============================ MEMORIA ============================
 function pintarMemoria(m) {
   const st = m.estadisticas;
   $("#mem-algoritmo").textContent = `(${m.algoritmo_nombre})`;
-  $("#sel-algoritmo-mem").value = m.algoritmo;
   $("#mem-barra").innerHTML = m.bloques.map((b) => {
     const ancho = (b.tamano / st.total_kb) * 100;
     const fuga = typeof b.pid === "number" && (b.estado_proceso === null || b.estado_proceso === "Terminado");
@@ -166,33 +149,12 @@ function pintarMemoria(m) {
   }).join("");
 }
 
-let tamanoComparacion = null;
-async function pintarComparacion() {
-  if (!tamanoComparacion) return;
-  const m = await api("GET", `/memoria?tamano=${tamanoComparacion}`);
-  const c = m.comparacion;
-  const txt = (x) => (typeof x === "object" ? `hueco en <b>${x.inicio} KB</b> de ${x.tamano_hueco} KB (sobran ${x.sobrante} KB)` : `<span style="color:var(--rojo)">no cabe</span>`);
-  $("#mem-comparacion").innerHTML = `<div class="comparacion">Proceso de <b>${c.tamano_kb} KB</b> → Primer Ajuste: ${txt(c.primer)} · Mejor Ajuste: ${txt(c.mejor)}</div>`;
-}
-
-$("#sel-algoritmo-mem").addEventListener("change", (e) =>
-  accion(() => api("POST", "/memoria/algoritmo", { algoritmo: e.target.value }), "Algoritmo de memoria cambiado"));
-$("#form-mem-liberar").addEventListener("submit", (e) => {
-  e.preventDefault();
-  accion(() => api("POST", "/memoria/liberar", datosForm(e.target)), "Memoria liberada");
-});
-$("#form-mem-comparar").addEventListener("submit", (e) => {
-  e.preventDefault();
-  tamanoComparacion = Number(e.target.tamano.value) || null;
-  pintarComparacion().catch((err) => aviso(err.message, true));
-});
-
 // ============================ ARCHIVOS (FAT) ============================
 let archivoResaltado = null;
 function pintarArchivos(d) {
   $("#fat-resumen").textContent = `${d.total_bloques} bloques de ${d.tam_bloque} B · ${d.bloques_libres} libres · ${d.archivos.length} archivo(s)`;
   const lista = $("#lista-archivos");
-  if (!d.archivos.length) lista.innerHTML = `<p class="vacio">No hay archivos.</p>`;
+  if (!d.archivos.length) lista.innerHTML = `<p class="vacio">No hay archivos. En la VM: <code>sentinel archivo &lt;nombre&gt; &lt;bloques&gt;</code></p>`;
   else lista.innerHTML = d.archivos.map((a) => {
     const danado = a.estado !== "OK";
     const col = colorDe(a.nombre);
@@ -210,12 +172,6 @@ function pintarArchivos(d) {
         <span class="estado ${danado ? "e-Sospechoso" : "e-Ejecución"}">${a.estado}</span>
         <div class="cadena">${cadena}</div>
         ${a.detalle ? `<div class="detalle">${esc(a.detalle)}</div>` : ""}
-      </div>
-      <div class="botones">
-        ${!danado ? `<button class="btn btn-sec btn-mini" data-op="corromper" data-tipo="bucle" data-n="${n}">Simular bucle</button>
-        <button class="btn btn-sec btn-mini" data-op="corromper" data-tipo="rota" data-n="${n}">Simular cadena rota</button>` :
-        `<button class="btn btn-mini" data-op="reparar" data-n="${n}">Reparar</button>`}
-        <button class="btn btn-peligro btn-mini" data-op="eliminar" data-n="${n}">Eliminar</button>
       </div></div>`;
   }).join("");
 
@@ -233,36 +189,41 @@ function pintarArchivos(d) {
   }).join("");
 }
 
+// Clic en un archivo: resalta sus bloques en la tabla FAT (solo visual)
 $("#lista-archivos").addEventListener("click", (e) => {
-  const b = e.target.closest("button[data-op]");
-  if (!b) {   // clic en la tarjeta: resalta los bloques de ese archivo en la FAT
-    const tarjeta = e.target.closest("[data-archivo]");
-    if (tarjeta) { archivoResaltado = archivoResaltado === tarjeta.dataset.archivo ? null : tarjeta.dataset.archivo; refrescar(); }
-    return;
-  }
-  const nombre = b.dataset.n;
-  accion(() => api("POST", `/archivos/${b.dataset.op}`, { nombre, tipo: b.dataset.tipo }), `${b.dataset.op}: ${nombre}`);
+  const tarjeta = e.target.closest("[data-archivo]");
+  if (!tarjeta) return;
+  archivoResaltado = archivoResaltado === tarjeta.dataset.archivo ? null : tarjeta.dataset.archivo;
+  refrescar();
 });
-$("#form-archivo").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const form = e.target;
-  accion(async () => { await api("POST", "/archivos", datosForm(form)); form.nombre.value = ""; }, "Archivo creado");
-});
-$("#btn-fsck").addEventListener("click", () => accion(async () => {
-  const r = await api("POST", "/archivos/fsck");
-  aviso(`fsck: ${r.archivos_reparados.length} archivo(s) reparados, ${r.huerfanos_liberados.length} bloque(s) huérfanos liberados`);
-}));
 
-// ============================ ALERTAS ============================
+// ============================ ALERTAS + REMEDIACIÓN ============================
+// Según el tipo de alerta (su id), se ofrece la acción que la corrige.
+function remediacion(alerta) {
+  const [tipo, resto] = [alerta.id.split("-")[0], alerta.id.split("-").slice(1).join("-")];
+  if (tipo === "zombie") return { texto: "Terminar proceso (kill)", ruta: `/procesos/${resto}/terminar` };
+  if (tipo === "fuga") return { texto: "Liberar memoria", ruta: "/memoria/liberar", cuerpo: { pid: Number(resto) } };
+  if (tipo === "fat") return { texto: "Reparar con fsck", ruta: "/archivos/fsck" };
+  return null;   // memoria llena o fragmentada: solo informativas
+}
+
+let accionesAlerta = {};
 function pintarAlertas(d) {
   const total = $("#alertas-total");
   total.textContent = d.total;
   total.className = "contador" + (d.total ? " hay" : "");
   $("#alertas-umbrales").textContent = `Umbral bloqueo: ${d.umbral_bloqueo_seg} s`;
+  accionesAlerta = {};
   $("#lista-alertas").innerHTML = d.activas.length
-    ? d.activas.map((a) => `<li class="alerta ${a.severidad}">
-        <div class="titulo"><span>${a.severidad === "alta" ? "🔴" : "🟠"} ${esc(a.titulo)}</span><span class="cat">${a.categoria}</span></div>
-        <p>${esc(a.mensaje)}</p></li>`).join("")
+    ? d.activas.map((a) => {
+        const r = remediacion(a);
+        if (r) accionesAlerta[a.id] = r;
+        return `<li class="alerta ${a.severidad}">
+          <div class="titulo"><span>${a.severidad === "alta" ? "🔴" : "🟠"} ${esc(a.titulo)}</span><span class="cat">${a.categoria}</span></div>
+          <p>${esc(a.mensaje)}</p>
+          ${r ? `<div class="remediar"><button class="btn" data-alerta="${esc(a.id)}">${r.texto}</button></div>` : ""}
+        </li>`;
+      }).join("")
     : `<li class="sin-alertas">✓ Todo en orden. No se detectan anomalías.</li>`;
   $("#historial-alertas").innerHTML = d.historial.map((h) => {
     const hora = new Date(h.hora * 1000).toLocaleTimeString();
@@ -270,18 +231,28 @@ function pintarAlertas(d) {
   }).join("") || "<li>Sin eventos</li>";
 }
 
-// ============================ GENERAL ============================
-$("#btn-demo").addEventListener("click", () => accion(() => api("POST", "/demo"), "Escenario de demostración cargado"));
-$("#btn-reiniciar").addEventListener("click", () => {
-  if (confirm("¿Borrar todos los procesos, memoria y archivos simulados?")) accion(() => api("POST", "/reiniciar"), "Sistema reiniciado");
+$("#lista-alertas").addEventListener("click", async (e) => {
+  const b = e.target.closest("button[data-alerta]");
+  if (!b) return;
+  const r = accionesAlerta[b.dataset.alerta];
+  if (!r) return;
+  b.disabled = true;
+  try {
+    await api("POST", r.ruta, r.cuerpo ?? {});
+    aviso(`Remediación aplicada: ${r.texto}`);
+  } catch (err) {
+    aviso(err.message, true);
+  }
+  refrescar();
 });
 
+// ============================ GENERAL ============================
 async function cargarInfoSistema() {
   try {
     const s = await api("GET", "/sistema");
     $("#info-sistema").textContent = `${s.distribucion} · kernel ${s.kernel} · host ${s.host} · Python ${s.python}`;
   } catch {
-    $("#info-sistema").textContent = "Monitor de procesos, memoria y archivos simulados";
+    $("#info-sistema").textContent = "Monitor de procesos, memoria y archivos";
   }
 }
 
@@ -294,10 +265,10 @@ async function refrescar() {
     const [procesos, plan, memoria, archivos, alertas] = await Promise.all([
       api("GET", "/procesos"), api("GET", "/planificar"), api("GET", "/memoria"), api("GET", "/archivos"), api("GET", "/alertas"),
     ]);
+    pintarResumen(procesos, memoria, archivos, alertas);
     pintarProcesos(procesos);
     pintarPlan(plan);
     pintarMemoria(memoria);
-    pintarComparacion().catch(() => {});
     pintarArchivos(archivos);
     pintarAlertas(alertas);
     con.textContent = "● En línea";

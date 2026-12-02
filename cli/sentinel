@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""
+sentinel - herramienta de línea de comandos de SentinelOS.
+
+El panel web solo OBSERVA; las acciones sobre el sistema simulado se hacen aquí,
+igual que un administrador usa la terminal en un servidor real.
+Habla con la misma API REST que usa la página (http://127.0.0.1:5000/api).
+
+Uso: sentinel ayuda
+"""
+import json
+import sys
+import urllib.error
+import urllib.request
+
+API = "http://127.0.0.1:5000/api"
+
+# Colores de la terminal (códigos ANSI)
+ROJO, VERDE, AMARILLO, AZUL, GRIS, NEGRITA, FIN = "\033[31m", "\033[32m", "\033[33m", "\033[34m", "\033[90m", "\033[1m", "\033[0m"
+COLOR_ESTADO = {"Nuevo": GRIS, "Listo": AZUL, "Ejecución": VERDE, "Bloqueado": AMARILLO,
+                "Terminado": GRIS, "Sospechoso": ROJO}
+
+AYUDA = f"""{NEGRITA}sentinel{FIN} - control de SentinelOS desde la terminal
+
+{NEGRITA}Consultar{FIN}
+  sentinel estado                          resumen general del sistema
+  sentinel procesos                        tabla de procesos
+  sentinel memoria                         bloques de memoria y fragmentación
+  sentinel archivos                        archivos y sus cadenas de bloques (FAT)
+  sentinel alertas                         alertas activas
+
+{NEGRITA}Procesos y CPU{FIN}
+  sentinel crear <nombre> <ráfaga> [memoria_kb] [llegada]
+  sentinel planificar fcfs                 planifica los procesos Listos con FCFS
+  sentinel planificar rr [quantum]         ... o con Round Robin (quantum 2 por defecto)
+  sentinel bloquear <pid>                  el proceso queda esperando E/S
+  sentinel desbloquear <pid>
+  sentinel kill <pid>                      termina el proceso y libera su memoria
+
+{NEGRITA}Memoria{FIN}
+  sentinel algoritmo primer|mejor          cambia Primer Ajuste / Mejor Ajuste
+  sentinel comparar <kb>                   ¿dónde iría un proceso de <kb> KB?
+  sentinel liberar <pid>                   libera la memoria de un PID
+
+{NEGRITA}Archivos{FIN}
+  sentinel archivo <nombre> <bloques>      crea un archivo
+  sentinel corromper <nombre> bucle|rota   daña la cadena a propósito (para probar)
+  sentinel fsck                            repara archivos y libera bloques huérfanos
+
+{NEGRITA}Escenarios{FIN}
+  sentinel demo                            carga una red escolar con problemas
+  sentinel reiniciar                       deja todo en cero
+"""
+
+
+def api(metodo, ruta, cuerpo=None):
+    """Envía una petición a la API y devuelve el JSON. Si hay error, lo muestra y sale."""
+    datos = json.dumps(cuerpo or {}).encode() if metodo == "POST" else None
+    peticion = urllib.request.Request(API + ruta, data=datos, method=metodo,
+                                      headers={"Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(peticion, timeout=5) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        mensaje = json.loads(e.read() or b"{}").get("error", f"error HTTP {e.code}")
+        sys.exit(f"{ROJO}✗ {mensaje}{FIN}")
+    except urllib.error.URLError:
+        sys.exit(f"{ROJO}✗ No hay conexión con SentinelOS. ¿Está activo? systemctl status sentinelos{FIN}")
+
+
+def entero(texto, nombre):
+    try:
+        return int(texto)
+    except (TypeError, ValueError):
+        sys.exit(f"{ROJO}✗ {nombre} debe ser un número entero{FIN}")
+
+
+def ok(texto):
+    print(f"{VERDE}✓{FIN} {texto}")
+
+
+# ---------------- consultas ----------------
+def ver_procesos():
+    d = api("GET", "/procesos")
+    if not d["procesos"]:
+        print("No hay procesos.")
+        return
+    print(f"{NEGRITA}{'PID':>5}  {'NOMBRE':<18} {'RÁFAGA':>6} {'REST.':>5} {'MEM KB':>7}  ESTADO{FIN}")
+    for p in d["procesos"]:
+        c = COLOR_ESTADO.get(p["estado"], "")
+        print(f"{p['pid']:>5}  {p['nombre']:<18} {p['rafaga']:>6} {p['restante']:>5} {p['memoria_kb']:>7}  {c}{p['estado']}{FIN}")
+
+
+def ver_memoria():
+    m = api("GET", "/memoria")
+    st = m["estadisticas"]
+    print(f"{NEGRITA}Memoria ({m['algoritmo_nombre']}){FIN}: {st['usado_kb']}/{st['total_kb']} KB usados · "
+          f"{st['huecos']} hueco(s) · mayor hueco {st['mayor_hueco_kb']} KB · fragmentación {st['fragmentacion_externa']} %")
+    for b in m["bloques"]:
+        fin = b["inicio"] + b["tamano"] - 1
+        if b["libre"]:
+            quien = f"{VERDE}libre{FIN}"
+        elif b["pid"] == "SO":
+            quien = "sistema operativo"
+        else:
+            quien = f"PID {b['pid']} ({b.get('nombre')}) · {b.get('estado_proceso')}"
+        print(f"  {b['inicio']:>5}-{fin:<5} {b['tamano']:>5} KB  {quien}")
+
+
+def ver_archivos():
+    d = api("GET", "/archivos")
+    print(f"{NEGRITA}Disco{FIN}: {d['total_bloques']} bloques · {d['bloques_libres']} libres · huérfanos: {d['huerfanos'] or 'ninguno'}")
+    for a in d["archivos"]:
+        color = VERDE if a["estado"] == "OK" else ROJO
+        cadena = " → ".join(str(b) for b in a["cadena"]) + (" → EOF" if a["estado"] == "OK" else "")
+        print(f"  {a['nombre']:<26} {color}{a['estado']:<6}{FIN} {cadena}")
+        if a["detalle"]:
+            print(f"  {'':<26} {GRIS}{a['detalle']}{FIN}")
+
+
+def ver_alertas():
+    d = api("GET", "/alertas")
+    if not d["activas"]:
+        ok("Sin alertas: el sistema está saludable.")
+        return
+    for a in d["activas"]:
+        color = ROJO if a["severidad"] == "alta" else AMARILLO
+        print(f"{color}● {a['titulo']}{FIN}  {GRIS}[{a['categoria']}]{FIN}\n    {a['mensaje']}")
+
+
+def estado():
+    p = api("GET", "/procesos")["conteo"]
+    st = api("GET", "/memoria")["estadisticas"]
+    arch = api("GET", "/archivos")
+    al = api("GET", "/alertas")
+    danados = sum(1 for a in arch["archivos"] if a["estado"] != "OK")
+    activos = p["Nuevo"] + p["Listo"] + p["Ejecución"] + p["Bloqueado"] + p["Sospechoso"]
+    print(f"{NEGRITA}SentinelOS{FIN}")
+    print(f"  Procesos activos : {activos}  ({p['Sospechoso']} sospechoso(s), {p['Terminado']} terminado(s))")
+    print(f"  Memoria          : {st['usado_kb']}/{st['total_kb']} KB · fragmentación {st['fragmentacion_externa']} %")
+    print(f"  Archivos dañados : {danados} de {len(arch['archivos'])} · bloques huérfanos: {len(arch['huerfanos'])}")
+    color = ROJO if al["total"] else VERDE
+    print(f"  Alertas activas  : {color}{al['total']}{FIN}")
+
+
+# ---------------- programa principal ----------------
+def main(args):
+    if not args or args[0] in ("ayuda", "-h", "--help", "help"):
+        print(AYUDA)
+        return
+    cmd, resto = args[0], args[1:]
+
+    if cmd == "estado":
+        estado()
+    elif cmd == "procesos":
+        ver_procesos()
+    elif cmd == "memoria":
+        ver_memoria()
+    elif cmd == "archivos":
+        ver_archivos()
+    elif cmd == "alertas":
+        ver_alertas()
+
+    elif cmd == "crear":
+        if len(resto) < 2:
+            sys.exit("Uso: sentinel crear <nombre> <ráfaga> [memoria_kb] [llegada]")
+        datos = {"nombre": resto[0], "rafaga": entero(resto[1], "ráfaga")}
+        if len(resto) > 2:
+            datos["memoria_kb"] = entero(resto[2], "memoria_kb")
+        if len(resto) > 3:
+            datos["llegada"] = entero(resto[3], "llegada")
+        p = api("POST", "/procesos", datos)
+        ok(f"Proceso {p['pid']} ({p['nombre']}) creado → {p['estado']} · {p['historial'][-1]['motivo']}")
+
+    elif cmd == "planificar":
+        algoritmo = (resto[0] if resto else "fcfs").upper()
+        datos = {"algoritmo": algoritmo}
+        if algoritmo == "RR":
+            datos["quantum"] = entero(resto[1], "quantum") if len(resto) > 1 else 2
+        plan = api("POST", "/planificar", datos)
+        nombre = f"Round Robin (quantum {plan['quantum']})" if plan["algoritmo"] == "RR" else "FCFS"
+        ok(f"Planificación {nombre}")
+        print("  Gantt: " + " | ".join(f"{t['pid'] or 'ocio'} [{t['inicio']}-{t['fin']}]" for t in plan["gantt"]))
+        print(f"  Espera promedio: {NEGRITA}{plan['promedio_espera']}{FIN} · Retorno promedio: {NEGRITA}{plan['promedio_retorno']}{FIN}")
+
+    elif cmd in ("bloquear", "desbloquear", "kill"):
+        if not resto:
+            sys.exit(f"Uso: sentinel {cmd} <pid>")
+        accion = "terminar" if cmd == "kill" else cmd
+        p = api("POST", f"/procesos/{entero(resto[0], 'pid')}/{accion}")
+        ok(f"PID {p['pid']} ({p['nombre']}) → {p['estado']}")
+
+    elif cmd == "algoritmo":
+        if not resto or resto[0] not in ("primer", "mejor"):
+            sys.exit("Uso: sentinel algoritmo primer|mejor")
+        r = api("POST", "/memoria/algoritmo", {"algoritmo": resto[0]})
+        ok(f"Algoritmo de memoria: {r['nombre']}")
+
+    elif cmd == "comparar":
+        if not resto:
+            sys.exit("Uso: sentinel comparar <kb>")
+        c = api("GET", f"/memoria?tamano={entero(resto[0], 'kb')}")["comparacion"]
+        print(f"Proceso de {NEGRITA}{c['tamano_kb']} KB{FIN}:")
+        for alg, nombre in (("primer", "Primer Ajuste"), ("mejor", "Mejor Ajuste")):
+            x = c[alg]
+            texto = "no cabe" if isinstance(x, str) else f"hueco en {x['inicio']} KB de {x['tamano_hueco']} KB (sobran {x['sobrante']} KB)"
+            print(f"  {nombre:<14}: {texto}")
+
+    elif cmd == "liberar":
+        if not resto:
+            sys.exit("Uso: sentinel liberar <pid>")
+        r = api("POST", "/memoria/liberar", {"pid": entero(resto[0], "pid")})
+        ok(f"Liberados {r['liberado_kb']} KB del PID {r['pid']}")
+
+    elif cmd == "archivo":
+        if len(resto) < 2:
+            sys.exit("Uso: sentinel archivo <nombre> <bloques>")
+        a = api("POST", "/archivos", {"nombre": resto[0], "bloques": entero(resto[1], "bloques")})
+        ok(f"Archivo {a['nombre']} creado: " + " → ".join(map(str, a["cadena"])) + " → EOF")
+
+    elif cmd == "corromper":
+        if len(resto) < 2 or resto[1] not in ("bucle", "rota"):
+            sys.exit("Uso: sentinel corromper <nombre> bucle|rota")
+        a = api("POST", "/archivos/corromper", {"nombre": resto[0], "tipo": resto[1]})
+        print(f"{AMARILLO}⚠ {a['nombre']} quedó {a['estado']}: {a['detalle']}{FIN}")
+
+    elif cmd == "fsck":
+        r = api("POST", "/archivos/fsck")
+        ok(f"fsck: {len(r['archivos_reparados'])} archivo(s) reparado(s), {len(r['huerfanos_liberados'])} bloque(s) huérfano(s) liberado(s)")
+
+    elif cmd == "demo":
+        api("POST", "/demo")
+        ok("Escenario de demostración cargado. Mira el panel: en unos segundos un proceso quedará colgado.")
+    elif cmd == "reiniciar":
+        api("POST", "/reiniciar")
+        ok("Sistema reiniciado")
+    else:
+        sys.exit(f"{ROJO}✗ Comando desconocido: {cmd}{FIN}\nEscribe: sentinel ayuda")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
