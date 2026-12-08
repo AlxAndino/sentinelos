@@ -31,6 +31,8 @@ PUERTO_SYSLOG = 514           # puerto UDP donde el FortiGate manda sus logs
 planificaciones = []           # aquí guardamos las planificaciones que se ejecuten
 alertas_activas = {}           # NUEVO: id -> alerta que sigue presente
 historial_alertas = []         # NUEVO: registro de alertas detectadas y resueltas
+HORA_RESUMEN = (16, 0)         # BALAM: hora del resumen diario por Telegram (16:00)
+dia = {"fecha": None, "alertas": [], "enviado": False}   # BALAM: alertas del día para el resumen
 
 # NUEVO: CANDADO (exclusión mutua). Varias peticiones y el monitor corren en HILOS distintos
 # al mismo tiempo; el candado garantiza que solo uno a la vez toque los datos compartidos.
@@ -78,6 +80,7 @@ def revisar_alertas():
             else:
                 a["desde"] = ahora                                   # alerta NUEVA
                 historial_alertas.append(dict(a, evento="detectada", hora=ahora))
+                anotar_en_el_dia(a)
                 print(f"ALERTA {a['severidad'].upper()}: {a['titulo']} - {a['mensaje']}", flush=True)
                 notificar(f"🚨 Balam - {a['titulo']}\n{a['mensaje']}")
             alertas_activas[a["id"]] = a
@@ -91,11 +94,64 @@ def revisar_alertas():
         return actuales
 
 
+# ---------------- BALAM: resumen diario por Telegram ----------------
+def hoy():
+    return time.strftime("%Y-%m-%d")
+
+
+def anotar_en_el_dia(alerta):
+    """Guarda las alertas detectadas hoy (se reinicia al cambiar de día)."""
+    if dia["fecha"] != hoy():
+        dia.update(fecha=hoy(), alertas=[], enviado=False)
+    dia["alertas"].append({"titulo": alerta["titulo"], "severidad": alerta["severidad"],
+                           "categoria": alerta.get("categoria", "")})
+
+
+def armar_resumen():
+    """Arma el texto del resumen del día con lo que vio Balam desde la medianoche."""
+    medianoche = time.mktime(time.strptime(hoy(), "%Y-%m-%d"))
+    t = seguridad.totales_desde(medianoche)
+    alertas_hoy = dia["alertas"] if dia["fecha"] == hoy() else []
+    criticas = sum(1 for a in alertas_hoy if a["severidad"] == "alta")
+    equipos = red.resumen()
+    caidos = [e["nombre"] for e in equipos["equipos"] if e["estado"] == "caido"]
+    bloqueos = seguridad.bloqueos()
+    sitios = ", ".join([x["sitio"] for x in bloqueos["sitios"] if x["clase"] == "web"][:3]) or "ninguno"
+    apps = ", ".join(y["app"] for y in bloqueos["apps"][:3]) or "ninguna"
+
+    lineas = [f"🐆 Balam · Resumen del {time.strftime('%d/%m/%Y')}", ""]
+    lineas.append(f"Alertas detectadas hoy: {len(alertas_hoy)} ({criticas} críticas)")
+    lineas.append(f"Intentos de evasión (VPN/proxy): {t['evasion']}")
+    lineas.append(f"Amenazas bloqueadas: {t['amenaza']}")
+    lineas.append(f"Accesos fallidos: {t['admin-fallido']} al firewall, {t['vpn-fallido']} a la VPN")
+    lineas.append(f"Bloqueos a alumnos: {t['web']} a sitios web y {t['app']} a apps")
+    lineas.append("")
+    lineas.append(f"Equipos en línea ahora: {equipos['conteo']['arriba']} de {equipos['total']}")
+    if caidos:
+        lineas.append("Sin respuesta: " + ", ".join(caidos[:5]) + (f" y {len(caidos) - 5} más" if len(caidos) > 5 else ""))
+    lineas.append("")
+    lineas.append(f"Lo más bloqueado en la última hora: {sitios} · Apps: {apps}")
+    return "\n".join(lineas)
+
+
+def revisar_resumen():
+    """Envía el resumen una vez al día, a partir de HORA_RESUMEN."""
+    if dia["fecha"] != hoy():
+        dia.update(fecha=hoy(), alertas=[], enviado=False)
+    ahora = time.localtime()
+    if not dia["enviado"] and (ahora.tm_hour, ahora.tm_min) >= HORA_RESUMEN:
+        dia["enviado"] = True
+        texto = armar_resumen()
+        print("RESUMEN DIARIO enviado", flush=True)
+        notificar(texto)
+
+
 def monitor():
     """Hilo 'demonio' que revisa el sistema cada 2 segundos, aunque nadie consulte la API."""
     while True:
         try:
             revisar_alertas()
+            revisar_resumen()
         except Exception as e:                                       # el centinela nunca debe morir
             print(f"Error en el monitor: {e}", flush=True)
         time.sleep(2)
@@ -217,6 +273,13 @@ class Manejador(BaseHTTPRequestHandler):
                     })
                 elif r == "/seguridad":                                     # BALAM
                     self.responder(200, seguridad.estadisticas())
+                elif r == "/seguridad/dispositivos":                        # BALAM: equipos vistos en los logs
+                    self.responder(200, seguridad.dispositivos())
+                elif r == "/seguridad/bloqueos":                            # BALAM: sitios y apps bloqueados
+                    self.responder(200, seguridad.bloqueos())
+                elif r == "/seguridad/eventos":                             # BALAM: registro completo
+                    limite = int(self.parametro("limite") or 300)
+                    self.responder(200, seguridad.lista_eventos(self.parametro("clase"), min(limite, 2000)))
                 elif r == "/seguridad/muestras":                            # BALAM: último log de cada tipo
                     self.responder(200, seguridad.muestras)
                 elif r == "/equipos":                                       # BALAM
@@ -336,6 +399,10 @@ class Manejador(BaseHTTPRequestHandler):
                     admitir_pendientes()
                     self.responder(200, {"pid": pid, "liberado_kb": kb})
 
+                elif r == "/resumen":                                       # BALAM: enviar el resumen ahora
+                    texto = armar_resumen()
+                    notificar(texto)
+                    self.responder(200, {"mensaje": "Resumen enviado a Telegram", "texto": texto})
                 elif r == "/seguridad/simular":                             # BALAM: plan B para demos sin red
                     tipo = datos.get("tipo", "evasion")
                     if tipo not in SIMULACIONES:

@@ -115,6 +115,8 @@ class Seguridad:
         self.por_minuto = Counter()         # (minuto, clase) -> cuántos, para estadísticas
         self.nombres = {}                   # IP -> nombre del equipo (aprendido de los logs)
         self.muestras = {}                  # último log crudo de cada clase (para revisar)
+        self.vistos = {}                    # IP -> dispositivo interno visto en los logs
+        self.apps_min = {}                  # minuto -> Counter de (app, zona) bloqueadas
         self.recibidos = 0
         self.ultimo = None
         self.candado = threading.Lock()
@@ -134,17 +136,45 @@ class Seguridad:
             zona, perfil = ZONAS.get(interfaz, (interfaz or "Internet", PERFIL_POR_DEFECTO))
             if clase in SOLO_ALUMNOS and perfil != "alumnos":
                 clase = None
+            interno = interfaz in ZONAS or d.get("srcintfrole") == "lan"
+            if interno and d.get("srcip"):
+                self._ver_dispositivo(d["srcip"], zona, perfil, clase, ahora)
             if not clase:
                 return
-            self.por_minuto[(int(ahora // 60), clase)] += 1
+            minuto = int(ahora // 60)
+            self.por_minuto[(minuto, clase)] += 1
             self.muestras[clase] = linea.strip()[:600]
-            if clase == "app":
-                return                      # demasiados: solo se cuentan
+            if clase == "app":                  # demasiados para guardarlos uno por uno: solo se cuentan
+                self.apps_min.setdefault(minuto, Counter())[(d.get("app", "?"), zona)] += 1
+                for viejo in [m for m in self.apps_min if m < minuto - 60]:
+                    del self.apps_min[viejo]
+                return
             self.eventos.append({
                 "hora": ahora, "clase": clase, "srcip": ip, "zona": zona, "perfil": perfil,
                 "detalle": detalle_de(d), "pais": d.get("srccountry", ""),
                 "usuario": d.get("user", ""),
+                "sitio": d.get("hostname") or d.get("qname") or "",
+                "categoria": d.get("catdesc") or d.get("appcat") or "",
             })
+
+    def _ver_dispositivo(self, ip, zona, perfil, clase, ahora):
+        """Anota que un equipo interno apareció en los logs (para la lista de dispositivos)."""
+        v = self.vistos.get(ip)
+        if v is None:
+            if len(self.vistos) > 20000:    # límite de seguridad: olvida a los que no se ven hace 24 h
+                for vieja in [k for k, x in self.vistos.items() if x["ultimo"] < ahora - 86400]:
+                    del self.vistos[vieja]
+            v = self.vistos[ip] = {"ip": ip, "zona": zona, "perfil": perfil, "primero": ahora,
+                                   "ultimo": ahora, "logs": 0, "bloqueos": 0, "evasion": 0, "amenazas": 0}
+        v["ultimo"] = ahora
+        v["zona"], v["perfil"] = zona, perfil
+        v["logs"] += 1
+        if clase in ("web", "app"):
+            v["bloqueos"] += 1
+        elif clase == "evasion":
+            v["evasion"] += 1
+        elif clase == "amenaza":
+            v["amenazas"] += 1
 
     def nombre(self, ip):
         n = self.nombres.get(ip)
@@ -245,6 +275,68 @@ class Seguridad:
             "ultimos": [dict(e, equipo=self.nombres.get(e["srcip"], ""))
                         for e in reversed([e for e in eventos if e["clase"] != "web"][-15:])],
         }
+
+    def totales_desde(self, desde):
+        """Cuántos eventos de cada tipo hubo desde un momento dado (para el resumen diario)."""
+        minuto = int(desde // 60)
+        totales = Counter()
+        with self.candado:
+            for (m, clase), n in self.por_minuto.items():
+                if m >= minuto:
+                    totales[clase] += n
+        return totales
+
+    # ---------- vistas de detalle para la sección "Explorar" del panel ----------
+    def dispositivos(self, segundos=3600):
+        """Equipos internos que aparecieron en los logs en la última hora."""
+        limite = time.time() - segundos
+        with self.candado:
+            lista = [dict(v, nombre=self.nombres.get(v["ip"], "")) for v in self.vistos.values()
+                     if v["ultimo"] >= limite]
+        lista.sort(key=lambda v: v["ultimo"], reverse=True)
+        return {"total": len(lista), "dispositivos": lista}
+
+    def bloqueos(self, segundos=3600, limite=300):
+        """Sitios y aplicaciones bloqueados en la última hora, de más a menos veces."""
+        sitios = {}
+        for e in self.recientes(segundos):
+            if e["clase"] not in ("web", "evasion", "amenaza") or e["perfil"] != "alumnos" and e["clase"] != "amenaza":
+                continue
+            clave = e.get("sitio") or e["detalle"] or "sin detalle"
+            x = sitios.setdefault(clave, {"sitio": clave, "categoria": e.get("categoria") or e["detalle"],
+                                          "clase": e["clase"], "veces": 0, "equipos": set(),
+                                          "zonas": set(), "ultimo": 0})
+            x["veces"] += 1
+            x["equipos"].add(e["srcip"])
+            x["zonas"].add(e["zona"])
+            x["ultimo"] = max(x["ultimo"], e["hora"])
+        lista_sitios = sorted(sitios.values(), key=lambda x: x["veces"], reverse=True)[:limite]
+        for x in lista_sitios:
+            x["equipos"] = len(x["equipos"])
+            x["zonas"] = sorted(x["zonas"])
+
+        desde = int((time.time() - segundos) // 60)
+        apps = {}
+        with self.candado:
+            for minuto, contador in self.apps_min.items():
+                if minuto < desde:
+                    continue
+                for (app, zona), n in contador.items():
+                    y = apps.setdefault(app, {"app": app, "veces": 0, "zonas": set()})
+                    y["veces"] += n
+                    y["zonas"].add(zona)
+        lista_apps = sorted(apps.values(), key=lambda y: y["veces"], reverse=True)[:limite]
+        for y in lista_apps:
+            y["zonas"] = sorted(y["zonas"])
+        return {"sitios": lista_sitios, "apps": lista_apps}
+
+    def lista_eventos(self, clase=None, limite=300):
+        """Registro de eventos relevantes, del más reciente al más antiguo."""
+        eventos = self.recientes(3600)
+        if clase:
+            eventos = [e for e in eventos if e["clase"] == clase]
+        return {"eventos": [dict(e, equipo=self.nombres.get(e["srcip"], ""))
+                            for e in reversed(eventos[-limite:])]}
 
     def escuchar(self, puerto=514):
         """Hilo que recibe los logs del FortiGate por UDP."""
