@@ -35,11 +35,16 @@ ZONAS = {
 PERFIL_POR_DEFECTO = "personal"          # VLANs no listadas: solo seguridad
 SOLO_ALUMNOS = ("evasion", "web", "app")  # eventos de navegación que solo aplican a alumnos
 
-PALABRAS_EVASION = ("vpn", "proxy", "tor", "psiphon", "ultrasurf", "hotspot.shield",
-                    "wireguard", "openvpn", "softether", "lantern")
+PALABRAS_EVASION = re.compile(r"\b(vpn|proxy|tor|psiphon|ultrasurf|hotspot|wireguard|openvpn|"
+                              r"softether|lantern|proxy avoidance)\b", re.IGNORECASE)
 
 # Categorías que se bloquean solas (las apps las piden en segundo plano): no son "insistencia"
 IGNORAR_WEB = ("advertising", "web analytics", "content servers", "information technology")
+# Dominios de programas que se reportan solos (no es un alumno insistiendo)
+IGNORAR_DOMINIOS = ("360totalsecurity.com", "360safe.com", "msftconnecttest.com")
+
+# Amenazas de severidad media (sospechosas, no confirmadas)
+AMENAZAS_MEDIAS = ("newly observed domain", "newly registered domain", "dynamic dns", "tcp.")
 
 # Categorías del filtro web/DNS que sí son amenazas
 CATEGORIAS_PELIGROSAS = ("malicious websites", "phishing", "spam urls", "dynamic dns",
@@ -59,7 +64,7 @@ def parsear(linea):
 
 def es_peligrosa(categoria):
     c = categoria.lower()
-    return any(p in c for p in CATEGORIAS_PELIGROSAS)
+    return any(p in c for p in CATEGORIAS_PELIGROSAS + AMENAZAS_MEDIAS)
 
 
 def clasificar(d):
@@ -69,14 +74,16 @@ def clasificar(d):
     desc = d.get("logdesc", "").lower()
     categoria = d.get("catdesc", "")
     if tipo == "utm" and sub == "app-ctrl" and accion == "block":
-        texto = f"{d.get('app', '')} {d.get('appcat', '')}".lower()
-        if any(p in texto for p in PALABRAS_EVASION):
+        if PALABRAS_EVASION.search(f"{d.get('app', '')} {d.get('appcat', '')}"):
             return "evasion"
         return "app"
     if tipo == "utm" and sub in ("webfilter", "dns") and accion in ("blocked", "block", "redirect"):
         if es_peligrosa(categoria):
             return "amenaza"
-        if categoria.lower() in IGNORAR_WEB:
+        if PALABRAS_EVASION.search(categoria):
+            return "evasion"
+        sitio = (d.get("hostname") or d.get("qname") or "").lower()
+        if categoria.lower() in IGNORAR_WEB or sitio.endswith(IGNORAR_DOMINIOS):
             return None
         return "web"
     if tipo == "utm" and sub in ("ips", "virus", "anomaly"):
@@ -161,13 +168,21 @@ class Seguridad:
                 r.setdefault(e["srcip"], []).append(e)
             return r
 
-        # 1) Evasión: una alerta por equipo (es lo más importante y es raro)
+        # 1) Evasión: agrupada por zona, nombrando a los equipos
+        evasores = {}
         for ip, lista in por_ip(grupos.get("evasion", [])).items():
             if len(lista) >= MIN_EVASION:
+                evasores.setdefault(lista[-1]["zona"], []).append((len(lista), ip, lista))
+        for zona, equipos in evasores.items():
+            equipos.sort(reverse=True)
+            partes = []
+            for n, ip, lista in equipos[:MAX_EQUIPOS_EN_ALERTA]:
                 apps = ", ".join(sorted({e["detalle"] for e in lista if e["detalle"]}))
-                alertas.append(alerta(f"evasion-{ip}", "alta", "Intento de evadir el filtro (VPN/proxy)",
-                                      f"{self.nombre(ip)} en {lista[-1]['zona']} intentó {len(lista)} "
-                                      f"veces en 10 min: {apps}."))
+                partes.append(f"{self.nombre(ip)}: {n} ({apps})")
+            extra = len(equipos) - MAX_EQUIPOS_EN_ALERTA
+            texto = "; ".join(partes) + (f"; y {extra} más" if extra > 0 else "")
+            alertas.append(alerta(f"evasion-{zona}", "alta", f"Intento de evadir el filtro (VPN/proxy) · {zona}",
+                                  f"{len(equipos)} equipo(s) en 10 min. {texto}."))
 
         # 2) Insistencia en sitios bloqueados: una alerta por zona con los equipos principales
         insistentes = {}
@@ -193,7 +208,8 @@ class Seguridad:
             ips = Counter(e["srcip"] for e in lista)
             nombres = ", ".join(self.nombre(ip) for ip, _ in ips.most_common(MAX_EQUIPOS_EN_ALERTA))
             extra = len(ips) - MAX_EQUIPOS_EN_ALERTA
-            alertas.append(alerta(f"amenaza-{zona}-{detalle}", "alta", f"Amenaza detectada · {zona}",
+            sev = "media" if detalle.lower().startswith(AMENAZAS_MEDIAS) else "alta"
+            alertas.append(alerta(f"amenaza-{zona}-{detalle}", sev, f"Amenaza detectada · {zona}",
                                   f"{detalle}: {len(lista)} evento(s) de {len(ips)} equipo(s) en 10 min. "
                                   f"{nombres}" + (f" y {extra} más." if extra > 0 else ".")))
 
@@ -226,7 +242,8 @@ class Seguridad:
             "ultima_hora": ultima_hora,
             "top_equipos": [{"ip": ip, "equipo": self.nombres.get(ip, ""), "zona": z, "bloqueos": n}
                             for (ip, z), n in bloqueos.most_common(5)],
-            "ultimos": list(reversed(eventos[-15:])),
+            "ultimos": [dict(e, equipo=self.nombres.get(e["srcip"], ""))
+                        for e in reversed([e for e in eventos if e["clase"] != "web"][-15:])],
         }
 
     def escuchar(self, puerto=514):

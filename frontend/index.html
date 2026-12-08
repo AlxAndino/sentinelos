@@ -1,102 +1,131 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SentinelOS · Monitor del sistema</title>
-  <link rel="stylesheet" href="styles.css?v=3">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Balam · Vigilancia de red</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M4 24 L15 13 H33 L44 24 L33 35 H15 Z' fill='%230E1116' stroke='%231FA67A' stroke-width='3'/%3E%3Cpath d='M24 15 L28 24 L24 33 L20 24 Z' fill='%23F2A93B'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
-<header class="barra">
-  <div class="marca">
-    <span class="logo">◉</span>
-    <div>
-      <h1>SentinelOS</h1>
-      <p id="info-sistema">Conectando con el servidor…</p>
+  <header class="barra">
+    <div class="marca">
+      <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M2 10 V2 H10 M38 2 H46 V10 M46 38 V46 H38 M10 46 H2 V38" class="logo-marco"/>
+        <path d="M5 24 L15 14 H33 L43 24 L33 34 H15 Z" class="logo-ojo"/>
+        <path d="M24 15 L28.5 24 L24 33 L19.5 24 Z" class="logo-iris"/>
+        <path d="M24 19 L25.6 24 L24 29 L22.4 24 Z" class="logo-pupila"/>
+      </svg>
+      <div>
+        <h1>BALAM</h1>
+        <p>Vigilancia inteligente para redes escolares</p>
+      </div>
     </div>
+    <div id="estado-general" class="estado-general">Conectando…</div>
+    <div class="herramientas">
+      <span id="reloj" class="reloj">--:--:--</span>
+      <button id="privacidad" class="boton" title="Ocultar nombres de equipos e IPs">
+        <span class="punto"></span><span id="privacidad-texto">Identidades visibles</span>
+      </button>
+      <span id="conexion" class="conexion" title="Conexión con el servidor"></span>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpis">
+      <div class="kpi" id="kpi-equipos">
+        <span class="kpi-etiqueta">Equipos en línea</span>
+        <span class="kpi-valor"><b id="k-arriba">–</b><small id="k-total">/ –</small></span>
+        <span class="kpi-nota" id="k-equipos-nota">Revisando con ping cada 20 s</span>
+      </div>
+      <div class="kpi" id="kpi-alertas">
+        <span class="kpi-etiqueta">Alertas activas</span>
+        <span class="kpi-valor"><b id="k-alertas">–</b></span>
+        <span class="kpi-nota" id="k-alertas-nota">–</span>
+      </div>
+      <div class="kpi" id="kpi-evasion">
+        <span class="kpi-etiqueta">Intentos de evasión</span>
+        <span class="kpi-valor"><b id="k-evasion">–</b></span>
+        <span class="kpi-nota">VPN o proxy · última hora</span>
+      </div>
+      <div class="kpi" id="kpi-amenazas">
+        <span class="kpi-etiqueta">Amenazas y ataques</span>
+        <span class="kpi-valor"><b id="k-amenazas">–</b></span>
+        <span class="kpi-nota">Malware, phishing y accesos · última hora</span>
+      </div>
+      <div class="kpi" id="kpi-logs">
+        <span class="kpi-etiqueta">Logs analizados</span>
+        <span class="kpi-valor"><b id="k-logs">–</b></span>
+        <span class="kpi-nota" id="k-logs-nota">Esperando al FortiGate</span>
+      </div>
+    </section>
+
+    <section class="rejilla">
+      <article class="panel" id="panel-alertas">
+        <header class="panel-cabeza">
+          <h2>Alertas activas</h2>
+          <div class="filtros" id="filtros">
+            <button class="filtro activo" data-cat="todas">Todas</button>
+            <button class="filtro" data-cat="seguridad">Seguridad</button>
+            <button class="filtro" data-cat="disponibilidad">Red</button>
+          </div>
+        </header>
+        <ul id="alertas" class="alertas"></ul>
+      </article>
+
+      <article class="panel" id="panel-edificios">
+        <header class="panel-cabeza">
+          <h2>Red por edificio</h2>
+          <span class="leyenda"><i class="c-arriba"></i>En línea <i class="c-caido"></i>Sin respuesta <i class="c-lento"></i>Lento</span>
+        </header>
+        <div id="edificios" class="edificios"></div>
+        <div id="detalle-equipo" class="detalle-equipo">Pasa el cursor sobre un equipo para ver su detalle.</div>
+      </article>
+    </section>
+
+    <section class="rejilla">
+      <article class="panel" id="panel-actividad">
+        <header class="panel-cabeza">
+          <h2>Actividad de seguridad</h2>
+          <span class="sub">Última hora · logs del FortiGate</span>
+        </header>
+        <div id="barras" class="barras"></div>
+        <h3 class="subtitulo">Equipos con más bloqueos</h3>
+        <ol id="top" class="top"></ol>
+      </article>
+
+      <article class="panel" id="panel-eventos">
+        <header class="panel-cabeza">
+          <h2>Eventos recientes</h2>
+          <span class="sub">Evasiones, amenazas y ataques · el tráfico normal se descarta</span>
+        </header>
+        <ul id="eventos" class="eventos"></ul>
+      </article>
+    </section>
+
+    <article class="panel" id="panel-historial">
+      <header class="panel-cabeza">
+        <h2>Bitácora</h2>
+        <span class="sub">Alertas detectadas y resueltas</span>
+      </header>
+      <ol id="historial" class="historial"></ol>
+    </article>
+  </main>
+
+  <footer class="pie">
+    <span>Balam v1.0 · Monitoreo de disponibilidad y seguridad</span>
+    <span id="servidor">–</span>
+    <span>Alejandro Andino</span>
+  </footer>
+
+  <div id="demo" class="demo" hidden>
+    <strong>Modo demostración</strong>
+    <span>Inyecta logs de ejemplo con el formato del FortiGate</span>
+    <button class="boton" data-sim="evasion">Evasión (Psiphon)</button>
+    <button class="boton" data-sim="amenaza">Sitio malicioso</button>
+    <button class="boton" data-sim="admin">Ataque al admin</button>
   </div>
-  <div class="acciones">
-    <span id="salud" class="salud">…</span>
-    <span id="conexion" class="pildora">…</span>
-  </div>
-</header>
 
-<!-- Tarjetas de resumen (KPIs) -->
-<section class="kpis">
-  <div class="kpi"><span>Procesos activos</span><b id="kpi-procesos">–</b><small id="kpi-procesos-det"></small></div>
-  <div class="kpi"><span>Memoria usada</span><b id="kpi-memoria">–</b><small id="kpi-memoria-det"></small></div>
-  <div class="kpi"><span>Fragmentación externa</span><b id="kpi-frag">–</b><small id="kpi-frag-det"></small></div>
-  <div class="kpi"><span>Archivos dañados</span><b id="kpi-archivos">–</b><small id="kpi-archivos-det"></small></div>
-  <div class="kpi"><span>Alertas activas</span><b id="kpi-alertas">–</b><small id="kpi-alertas-det"></small></div>
-</section>
-
-<main class="rejilla">
-  <!-- ================= ALERTAS ================= -->
-  <section class="panel alertas">
-    <div class="panel-cab">
-      <h2>Alertas <span id="alertas-total" class="contador">0</span></h2>
-      <small id="alertas-umbrales"></small>
-    </div>
-    <ul id="lista-alertas" class="lista-alertas"></ul>
-    <details>
-      <summary>Historial de eventos</summary>
-      <ul id="historial-alertas" class="historial"></ul>
-    </details>
-  </section>
-
-  <!-- ================= PROCESOS ================= -->
-  <section class="panel procesos">
-    <div class="panel-cab">
-      <h2>Procesos</h2>
-      <div id="conteo-estados" class="conteo"></div>
-    </div>
-    <div class="tabla-scroll">
-      <table>
-        <thead><tr><th>PID</th><th>Nombre</th><th>Prior.</th><th>Ráfaga</th><th>Restante</th><th>Llegada</th><th>Memoria</th><th>Estado</th><th>Tiempo en estado</th></tr></thead>
-        <tbody id="tabla-procesos"><tr><td colspan="9" class="vacio">Sin procesos</td></tr></tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- ================= PLANIFICACIÓN ================= -->
-  <section class="panel planificacion">
-    <div class="panel-cab">
-      <h2>Última planificación de CPU</h2>
-      <span id="plan-estado" class="pildora"></span>
-    </div>
-    <div id="plan-resultado"><p class="vacio">Aún no se ha planificado. En la VM: <code>sentinel planificar fcfs</code></p></div>
-  </section>
-
-  <!-- ================= MEMORIA ================= -->
-  <section class="panel memoria">
-    <div class="panel-cab">
-      <h2>Memoria <small id="mem-algoritmo"></small></h2>
-    </div>
-    <div id="mem-barra" class="mem-barra"></div>
-    <div id="mem-escala" class="mem-escala"></div>
-    <div id="mem-stats" class="stats"></div>
-    <div class="tabla-scroll">
-      <table>
-        <thead><tr><th>Inicio (KB)</th><th>Fin (KB)</th><th>Tamaño</th><th>Ocupado por</th><th>Estado del proceso</th></tr></thead>
-        <tbody id="tabla-memoria"></tbody>
-      </table>
-    </div>
-  </section>
-
-  <!-- ================= ARCHIVOS ================= -->
-  <section class="panel archivos">
-    <div class="panel-cab">
-      <h2>Sistema de archivos (FAT)</h2>
-      <small id="fat-resumen"></small>
-    </div>
-    <div id="lista-archivos" class="lista-archivos"></div>
-    <h3>Tabla FAT <small>(cada celda: n.º de bloque → siguiente bloque)</small></h3>
-    <div id="fat-rejilla" class="fat-rejilla"></div>
-  </section>
-</main>
-
-<footer>SentinelOS · Proyecto de Sistemas Operativos I (CCC401) · Alejandro Andino</footer>
-<div id="aviso" class="aviso"></div>
-<script src="app.js?v=2"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
