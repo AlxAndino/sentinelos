@@ -1,0 +1,401 @@
+[
+  {
+    "nombre": "FortiGate FortiESMV",
+    "ip": "192.168.2.1",
+    "tipo": "firewall",
+    "modelo": "FortiGate-101F",
+    "edificio": "Preescolar"
+  },
+  {
+    "nombre": "DC / DNS interno",
+    "ip": "192.168.2.2",
+    "tipo": "servidor",
+    "modelo": "Controlador de dominio",
+    "edificio": "Preescolar"
+  },
+  {
+    "nombre": "Zabbix",
+    "ip": "192.168.50.20",
+    "tipo": "servidor",
+    "modelo": "VM Proxmox",
+    "edificio": "Preescolar"
+  },
+  {
+    "nombre": "Cisco Preescolar L1",
+    "ip": "192.168.2.5",
+    "tipo": "switch",
+    "modelo": "CBS350-24P-4G",
+    "edificio": "Preescolar"
+  },
+  {
+    "nombre": "Ubiquiti Preescolar L2",
+    "ip": "192.168.2.31",
+    "tipo": "switch",
+    "modelo": "US 16 PoE 150W",
+    "edificio": "Preescolar"
+  },
+  {
+    "nombre": "D-Link Primaria L1",
+    "ip": "192.168.2.10",
+    "tipo": "switch",
+    "modelo": "DES-1210-28P",
+    "edificio": "Primaria"
+  },
+  {
+    "nombre": "Ubiquiti Primaria L1",
+    "ip": "192.168.2.29",
+    "tipo": "switch",
+    "modelo": "US 16 PoE 150W",
+    "edificio": "Primaria"
+  },
+  {
+    "nombre": "D-Link Primaria L2",
+    "ip": "192.168.2.11",
+    "tipo": "switch",
+    "modelo": "DES-1210-28",
+    "edificio": "Primaria"
+  },
+  {
+    "nombre": "Cisco Hubs L2",
+    "ip": "192.168.2.15",
+    "tipo": "switch",
+    "modelo": "Cisco",
+    "edificio": "Primaria"
+  },
+  {
+    "nombre": "Cisco Media L1",
+    "ip": "192.168.2.6",
+    "tipo": "switch",
+    "modelo": "CBS350-24P-4G",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "Ubiquiti Media L2",
+    "ip": "192.168.2.30",
+    "tipo": "switch",
+    "modelo": "USW Pro 24 PoE",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "Cisco Media L2",
+    "ip": "192.168.2.4",
+    "tipo": "switch",
+    "modelo": "CBS350-24P-4G",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Primaria 1 Pasillo 0",
+    "ip": "192.168.2.54",
+    "tipo": "ap",
+    "modelo": "AC EDU",
+    "edificio": "Primaria"
+  },
+  {
+    "nombre": "AP GYM 1 Enfermeria",
+    "ip": "192.168.2.49",
+    "tipo": "ap",
+    "modelo": "AC EDU",
+    "edificio": "Gimnasio"
+  },
+  {
+    "nombre": "AP Media 1 Pasillo 2",
+    "ip": "192.168.2.39",
+    "tipo": "ap",
+    "modelo": "AC EDU",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Prescolar Level 1 Pasillo 1 PP1-3",
+    "ip": "192.168.2.41",
+    "tipo": "ap",
+    "modelo": "AC EDU",
+    "edificio": "Preescolar"
+  },
+  {
+    "nombre": "AP Primaria 1 Pasillo Derecha",
+    "ip": "192.168.2.53",
+    "tipo": "ap",
+    "modelo": "AC HD",
+    "edificio": "Primaria"
+  },
+  {
+    "nombre": "AP Prescolar Capilla Nivel 1 PP2-18",
+    "ip": "192.168.2.42",
+    "tipo": "ap",
+    "modelo": "AC HD",
+    "edificio": "Preescolar"
+  },
+  {
+    "nombre": "AP Prescolar Level 2 PP2 Administracion",
+    "ip": "192.168.2.44",
+    "tipo": "ap",
+    "modelo": "AC LR",
+    "edificio": "Preescolar"
+  },
+  {
+    "nombre": "AP Media 1 Contabilidad",
+    "ip": "192.168.2.40",
+    "tipo": "ap",
+    "modelo": "AC LR",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Media 2 Pasillo 3",
+    "ip": "192.168.2.66",
+    "tipo": "ap",
+    "modelo": "AC LR",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Prescolar Level 2 Aulas PP4-SP8",
+    "ip": "192.168.2.46",
+    "tipo": "ap",
+    "modelo": "AC LR",
+    "edificio": "Preescolar"
+  },
+  {
+    "nombre": "AP Prescolar 1 Ms Katty PP5",
+    "ip": "192.168.2.126",
+    "tipo": "ap",
+    "modelo": "AC LR",
+    "edificio": "Preescolar"
+  },
+  {
+    "nombre": "AP Primaria 1 Pasillo Izquierda",
+    "ip": "192.168.2.73",
+    "tipo": "ap",
+    "modelo": "AC LR",
+    "edificio": "Primaria"
+  },
+  {
+    "nombre": "AP Media 2 AP WALL",
+    "ip": "192.168.2.69",
+    "tipo": "ap",
+    "modelo": "AC Mesh Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Primaria 1 4b",
+    "ip": "192.168.2.55",
+    "tipo": "ap",
+    "modelo": "AC Pro",
+    "edificio": "Primaria"
+  },
+  {
+    "nombre": "AP Media 2 11a 11b",
+    "ip": "192.168.2.64",
+    "tipo": "ap",
+    "modelo": "AC Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Media 1 Anexo 1 A",
+    "ip": "192.168.2.36",
+    "tipo": "ap",
+    "modelo": "AC Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Prescolar Level 1 Pasillo 2 PP1-8",
+    "ip": "192.168.2.43",
+    "tipo": "ap",
+    "modelo": "AC Pro",
+    "edificio": "Preescolar"
+  },
+  {
+    "nombre": "AP Media 1 Anexo 1 B",
+    "ip": "192.168.2.37",
+    "tipo": "ap",
+    "modelo": "AC Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Media Level 2 AP",
+    "ip": "192.168.2.67",
+    "tipo": "ap",
+    "modelo": "AC Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Media 1 GYM2",
+    "ip": "192.168.2.34",
+    "tipo": "ap",
+    "modelo": "AC Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Media 2 Escaleras",
+    "ip": "192.168.2.63",
+    "tipo": "ap",
+    "modelo": "AC Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Media 2 Anexo 1",
+    "ip": "192.168.2.35",
+    "tipo": "ap",
+    "modelo": "AC Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Primaria 2",
+    "ip": "192.168.2.56",
+    "tipo": "ap",
+    "modelo": "AC Pro",
+    "edificio": "Primaria"
+  },
+  {
+    "nombre": "AP Primaria 1 IT",
+    "ip": "192.168.2.127",
+    "tipo": "ap",
+    "modelo": "AC Pro",
+    "edificio": "Primaria"
+  },
+  {
+    "nombre": "AP Media 2 Principal",
+    "ip": "192.168.2.65",
+    "tipo": "ap",
+    "modelo": "AC Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Media 1 Laboratorio",
+    "ip": "192.168.2.121",
+    "tipo": "ap",
+    "modelo": "U6 Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Contenedor 2 P1",
+    "ip": "192.168.2.122",
+    "tipo": "ap",
+    "modelo": "U6 Pro",
+    "edificio": "Contenedor"
+  },
+  {
+    "nombre": "AP Cafeteria 2",
+    "ip": "192.168.2.38",
+    "tipo": "ap",
+    "modelo": "U6 Pro",
+    "edificio": "Cafetería"
+  },
+  {
+    "nombre": "AP Media 1 Lobby",
+    "ip": "192.168.2.124",
+    "tipo": "ap",
+    "modelo": "U6 Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Media 1 Nuevo Anexo",
+    "ip": "192.168.2.123",
+    "tipo": "ap",
+    "modelo": "U6 Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Gym 1 Music",
+    "ip": "192.168.2.50",
+    "tipo": "ap",
+    "modelo": "U6 Pro",
+    "edificio": "Gimnasio"
+  },
+  {
+    "nombre": "AP Media Levl 2 12",
+    "ip": "192.168.2.131",
+    "tipo": "ap",
+    "modelo": "U7 Lite",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Primaria 1 AEC",
+    "ip": "192.168.2.58",
+    "tipo": "ap",
+    "modelo": "UAP LR",
+    "edificio": "Primaria"
+  },
+  {
+    "nombre": "AP PE Baños Primaria",
+    "ip": "192.168.2.76",
+    "tipo": "ap",
+    "modelo": "UAP LR",
+    "edificio": "Primaria"
+  },
+  {
+    "nombre": "AP Primaria 2 Ms Hannah Office",
+    "ip": "192.168.2.57",
+    "tipo": "ap",
+    "modelo": "UAP LR",
+    "edificio": "Primaria"
+  },
+  {
+    "nombre": "AP Prescolar Level 1 Prenursery",
+    "ip": "192.168.2.77",
+    "tipo": "ap",
+    "modelo": "UAP LR",
+    "edificio": "Preescolar"
+  },
+  {
+    "nombre": "AP Prescolar Level 2 Principal Office Switch P2",
+    "ip": "192.168.2.45",
+    "tipo": "ap",
+    "modelo": "UAP LR",
+    "edificio": "Preescolar"
+  },
+  {
+    "nombre": "AP Prescolar Nivel 2 Lab",
+    "ip": "192.168.2.47",
+    "tipo": "ap",
+    "modelo": "UAP LR",
+    "edificio": "Preescolar"
+  },
+  {
+    "nombre": "AP Media 1 Bodega",
+    "ip": "192.168.2.75",
+    "tipo": "ap",
+    "modelo": "UAP LR",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Primaria 2 Ms Gabriela",
+    "ip": "192.168.2.59",
+    "tipo": "ap",
+    "modelo": "UAP LR",
+    "edificio": "Primaria"
+  },
+  {
+    "nombre": "AP Media 2 Anexo 9c",
+    "ip": "192.168.2.70",
+    "tipo": "ap",
+    "modelo": "U6 Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Media 2 12TH Cisco Puerto 13",
+    "ip": "192.168.2.130",
+    "tipo": "ap",
+    "modelo": "U6 Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Media 2 Pasillo 12A",
+    "ip": "192.168.2.120",
+    "tipo": "ap",
+    "modelo": "U6 Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP Media L2 10C y 10D PP2 P7 y S2P9",
+    "ip": "192.168.2.71",
+    "tipo": "ap",
+    "modelo": "U6 Pro",
+    "edificio": "Media"
+  },
+  {
+    "nombre": "AP U6 Pro (sin nombre)",
+    "ip": "192.168.2.132",
+    "tipo": "ap",
+    "modelo": "U6 Pro",
+    "edificio": "Otro"
+  }
+]
