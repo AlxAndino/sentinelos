@@ -3,96 +3,129 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Balam</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' fill='%23FFFFFF'/%3E%3Cpath d='M5 24 L15 14 H33 L43 24 L33 34 H15 Z' fill='none' stroke='%2316181A' stroke-width='3'/%3E%3Cpath d='M24 15 L28.5 24 L24 33 L19.5 24 Z' fill='%23E7A33A'/%3E%3C/svg%3E">
+  <title>Balam · Vigilancia de red</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M4 24 L15 13 H33 L44 24 L33 35 H15 Z' fill='%230E1116' stroke='%231FA67A' stroke-width='3'/%3E%3Cpath d='M24 15 L28 24 L24 33 L20 24 Z' fill='%23F2A93B'/%3E%3C/svg%3E">
   <script>
-    try {
-      const t = localStorage.getItem("balam-tema") || (matchMedia("(prefers-color-scheme: dark)").matches ? "oscuro" : "claro");
-      document.documentElement.dataset.tema = t;
-    } catch { /* sin almacenamiento */ }
+    try { document.documentElement.dataset.tema = localStorage.getItem("balam-tema") || "oscuro"; }
+    catch { document.documentElement.dataset.tema = "oscuro"; }
   </script>
-  <link rel="stylesheet" href="styles.css?v=33">
+  <link rel="stylesheet" href="styles.css?v=40">
 </head>
 <body>
-  <header class="cabecera">
-    <a class="marca" href="./" aria-label="Balam, inicio">
+  <header class="barra">
+    <div class="marca">
       <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M2 10 V2 H10 M38 2 H46 V10 M46 38 V46 H38 M10 46 H2 V38" class="logo-marco"/>
         <path d="M5 24 L15 14 H33 L43 24 L33 34 H15 Z" class="logo-ojo"/>
         <path d="M24 15 L28.5 24 L24 33 L19.5 24 Z" class="logo-iris"/>
-        <path d="M24 19.5 L25.4 24 L24 28.5 L22.6 24 Z" class="logo-pupila"/>
+        <path d="M24 19 L25.6 24 L24 29 L22.4 24 Z" class="logo-pupila"/>
       </svg>
-      <span class="nombre">Balam</span>
-    </a>
-    <p class="lema">Vigilancia de red para escuelas</p>
-    <div class="controles">
-      <button id="privacidad" class="interruptor" aria-pressed="false">
-        <span class="interruptor-riel"><span class="interruptor-bola"></span></span>
-        <span id="privacidad-texto">Mostrar identidades</span>
+      <div>
+        <h1>BALAM</h1>
+        <p>Vigilancia inteligente para redes</p>
+      </div>
+    </div>
+    <div id="estado-general" class="estado-general">Conectando…</div>
+    <div class="herramientas">
+      <span id="reloj" class="reloj">--:--:--</span>
+      <button id="privacidad" class="boton" title="Ocultar nombres de equipos e IPs">
+        <span class="punto"></span><span id="privacidad-texto">Identidades visibles</span>
       </button>
-      <button id="tema" class="tema" title="Cambiar entre modo claro y oscuro">
+      <button id="tema" class="tema" title="Cambiar entre modo oscuro y claro">
         <svg class="luna" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
         <svg class="sol" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
-        <span id="tema-texto">Modo oscuro</span>
+        <span id="tema-texto">Modo claro</span>
       </button>
-      <time id="reloj" class="reloj">--:--</time>
-      <span id="conexion" class="conexion" role="status" aria-label="Conectando"></span>
+      <span id="conexion" class="conexion" title="Conexión con el servidor"></span>
     </div>
   </header>
 
   <main>
-    <section class="veredicto" aria-live="polite">
-      <h1 id="veredicto">Leyendo la red…</h1>
-      <p id="resumen" class="resumen">Balam está revisando los equipos y los registros del firewall.</p>
+    <section class="kpis">
+      <div class="kpi" id="kpi-equipos">
+        <span class="kpi-etiqueta">Equipos en línea</span>
+        <span class="kpi-valor"><b id="k-arriba">–</b><small id="k-total">/ –</small></span>
+        <span class="kpi-nota" id="k-equipos-nota">Revisando con ping cada 20 s</span>
+      </div>
+      <div class="kpi" id="kpi-alertas">
+        <span class="kpi-etiqueta">Alertas activas</span>
+        <span class="kpi-valor"><b id="k-alertas">–</b></span>
+        <span class="kpi-nota" id="k-alertas-nota">–</span>
+      </div>
+      <div class="kpi" id="kpi-evasion">
+        <span class="kpi-etiqueta">Intentos de evasión</span>
+        <span class="kpi-valor"><b id="k-evasion">–</b></span>
+        <span class="kpi-nota">VPN o proxy · última hora</span>
+      </div>
+      <div class="kpi" id="kpi-amenazas">
+        <span class="kpi-etiqueta">Amenazas y ataques</span>
+        <span class="kpi-valor"><b id="k-amenazas">–</b></span>
+        <span class="kpi-nota">Malware, phishing y accesos · última hora</span>
+      </div>
+      <div class="kpi" id="kpi-logs">
+        <span class="kpi-etiqueta">Logs analizados</span>
+        <span class="kpi-valor"><b id="k-logs">–</b></span>
+        <span class="kpi-nota" id="k-logs-nota">Esperando al FortiGate</span>
+      </div>
     </section>
 
-    <section class="escena">
-      <figure class="campus">
-        <svg id="plano" viewBox="0 0 1000 420" role="img" aria-label="Plano del campus con el estado de cada equipo"></svg>
-        <figcaption id="ficha" class="ficha-equipo">Toca o pasa el cursor sobre un equipo para ver su detalle.</figcaption>
-      </figure>
-
-      <aside class="avisos">
-        <div class="avisos-cabeza">
-          <h2>Lo que Balam ha visto</h2>
-          <div class="segmentos" id="filtros" role="group" aria-label="Filtrar avisos">
-            <button class="activo" data-cat="todas">Todo</button>
-            <button data-cat="seguridad">Seguridad</button>
-            <button data-cat="disponibilidad">Red</button>
+    <section class="rejilla">
+      <article class="panel" id="panel-alertas">
+        <header class="panel-cabeza">
+          <h2>Alertas activas</h2>
+          <div class="filtros" id="filtros">
+            <button class="filtro activo" data-cat="todas">Todas</button>
+            <button class="filtro" data-cat="seguridad">Seguridad</button>
+            <button class="filtro" data-cat="disponibilidad">Red</button>
           </div>
-        </div>
-        <ol id="alertas" class="lista-avisos"></ol>
-      </aside>
+        </header>
+        <ul id="alertas" class="alertas"></ul>
+      </article>
+
+      <article class="panel" id="panel-edificios">
+        <header class="panel-cabeza">
+          <h2>Red por edificio</h2>
+          <span class="leyenda"><i class="c-arriba"></i>En línea <i class="c-caido"></i>Sin respuesta <i class="c-lento"></i>Lento</span>
+        </header>
+        <div id="edificios" class="edificios"></div>
+        <div id="detalle-equipo" class="detalle-equipo">Pasa el cursor sobre un equipo para ver su detalle.</div>
+      </article>
     </section>
 
-    <section class="firewall">
-      <div class="bloque">
-        <h2>La última hora en el firewall</h2>
-        <p class="nota" id="nota-logs">Esperando registros del FortiGate.</p>
+    <section class="rejilla">
+      <article class="panel" id="panel-actividad">
+        <header class="panel-cabeza">
+          <h2>Actividad de seguridad</h2>
+          <span class="sub">Última hora · logs del FortiGate</span>
+        </header>
         <div id="barras" class="barras"></div>
-      </div>
-      <div class="bloque">
-        <h2>Quién insiste más</h2>
-        <p class="nota">Equipos de alumnos con más sitios o aplicaciones bloqueadas.</p>
+        <h3 class="subtitulo">Equipos con más bloqueos</h3>
         <ol id="top" class="top"></ol>
-      </div>
-      <div class="bloque ancho">
-        <h2>Eventos de seguridad</h2>
-        <p class="nota">Evasiones, amenazas y accesos fallidos. El tráfico normal se descarta.</p>
-        <ol id="eventos" class="eventos"></ol>
-      </div>
+      </article>
+
+      <article class="panel" id="panel-eventos">
+        <header class="panel-cabeza">
+          <h2>Eventos recientes</h2>
+          <span class="sub">Evasiones, amenazas y ataques · el tráfico normal se descarta</span>
+        </header>
+        <ul id="eventos" class="eventos"></ul>
+      </article>
     </section>
 
-    <section class="bitacora">
-      <h2>Bitácora</h2>
-      <ol id="historial" class="linea-tiempo"></ol>
-    </section>
-    <section class="explorar" id="explorar">
+    <article class="panel" id="panel-historial">
+      <header class="panel-cabeza">
+        <h2>Bitácora</h2>
+        <span class="sub">Alertas detectadas y resueltas</span>
+      </header>
+      <ol id="historial" class="historial"></ol>
+    </article>
+    <article class="panel" id="panel-explorar">
       <div class="explorar-cabeza">
         <div>
           <h2>Explorar</h2>
-          <p class="nota" id="explorar-nota">El detalle completo de la última hora.</p>
+          <p class="explorar-nota" id="explorar-nota">El detalle completo de la última hora.</p>
         </div>
-        <input type="search" id="buscar" placeholder="Buscar por nombre, IP, sitio o zona" aria-label="Buscar en la tabla">
+        <input type="search" id="buscar" placeholder="Buscar por nombre, IP, sitio o red" aria-label="Buscar en la tabla">
       </div>
       <div class="pestanas" id="pestanas" role="tablist">
         <button role="tab" class="activa" data-vista="red">Equipos de red</button>
@@ -102,28 +135,27 @@
         <button role="tab" data-vista="registro">Registro de eventos</button>
       </div>
       <div class="tabla-caja">
-        <table id="tabla">
-          <thead></thead>
-          <tbody></tbody>
-        </table>
+        <table id="tabla"><thead></thead><tbody></tbody></table>
       </div>
-    </section>
+    </article>
   </main>
 
   <footer class="pie">
-    <p>Balam 1.0, hecho en Honduras por Alejandro Andino.</p>
-    <p id="servidor"></p>
+    <span>Balam v1.0 · Monitoreo de disponibilidad y seguridad</span>
+    <span id="servidor">–</span>
+    <span>Alejandro Andino / Kevin Bardales</span>
   </footer>
 
   <div id="demo" class="demo" hidden>
-    <p><strong>Modo demostración.</strong> Envía registros de ejemplo con el formato del FortiGate.</p>
-    <button data-sim="evasion">Simular evasión con Psiphon</button>
-    <button data-sim="amenaza">Simular sitio malicioso</button>
-    <button data-sim="admin">Simular ataque al administrador</button>
-    <button data-resumen>Enviar el resumen del día a Telegram</button>
+    <strong>Modo demostración</strong>
+    <span>Inyecta logs de ejemplo con el formato del FortiGate</span>
+    <button class="boton" data-sim="evasion">Evasión (Psiphon)</button>
+    <button class="boton" data-sim="amenaza">Sitio malicioso</button>
+    <button class="boton" data-sim="admin">Ataque al admin</button>
+    <button class="boton" data-resumen>Enviar resumen del día a Telegram</button>
     <p id="demo-estado" class="demo-estado" role="status"></p>
   </div>
 
-  <script src="app.js?v=33"></script>
+  <script src="app.js?v=40"></script>
 </body>
 </html>
